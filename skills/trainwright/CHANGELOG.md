@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261201-1 · 2026-12-01 · per-attribute slice report and one-attribute pairs
+- because: harvest hsl-avoddiag (AVODDiag, ECCV 2026)
+- files: SKILL.md (verbs, The loop), scripts/tw.py (slices)
+- New `slices` verb flags attribute values whose Wilson upper bound is below the overall rate; sheets are built as one-attribute pairs.
+
 ### C-20261121-1 · 2026-11-21 · LLM eval honesty: loss floor, eval-setup match, answer-token scoring, paired compare
 - because: Cohen, 50 ML Projects to Understand LLMs (2025), ch. 4
 - files: references/eval.md (LLMs), references/llm.md (Pitfalls), SKILL.md (verbs), scripts/tw.py (record --vocab, diff, compare)

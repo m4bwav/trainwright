@@ -201,6 +201,26 @@ class TwTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("EVAL-NAN", o["fail"][0])
 
+    def test_slices(self):
+        import random
+        rnd = random.Random(7)
+        rows = []
+        for i in range(240):
+            light = ["day", "dusk", "night"][i % 3]
+            p = {"day": .85, "dusk": .8, "night": .5}[light]
+            rows.append({"item": i, "attrs": {"light": light, "view": ["top", "side"][i % 2]}, "pass": rnd.random() < p})
+        rows.append({"item": 999, "attrs": {"rare": "x"}, "pass": False})
+        f = self.jsonl("r.jsonl", rows)
+        rec = self.d / "r.recipe.json"; rec.write_text(json.dumps({"eval": {}}))
+        code, o = run("slices", f, "--save-to", str(rec))
+        self.assertEqual(code, 1, o)
+        self.assertEqual(o["weak"], ["light=night"], o)
+        self.assertEqual(o["slices"]["rare=x"]["flag"], "too few")
+        self.assertIn("light=night", json.loads(rec.read_text())["eval"]["slices"]["slices"])
+        sys.path.insert(0, str(TW.parent)); import tw
+        lo, hi = tw.wilson(40, 74)
+        self.assertAlmostEqual(lo, 0.428, 3); self.assertAlmostEqual(hi, 0.649, 3)
+
 
 if __name__ == "__main__":
     unittest.main()

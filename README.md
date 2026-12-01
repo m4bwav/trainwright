@@ -39,6 +39,7 @@ Python 3.9+, standard library only; trainers run as subprocesses.
 | `record <recipe>` | scores, pick and output files |
 | `rerun <recipe> <new-name>` | same recipe under a new run name |
 | `diff <a> <b>` | compare two runs |
+| `slices <results.jsonl>` | pass rate per attribute value with a Wilson 95 % interval; exit 1 on a WEAK value |
 | `leak --root <repo>` | scan public files for private terms, IPs and media |
 
 ## Privacy
