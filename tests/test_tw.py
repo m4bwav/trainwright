@@ -1,3 +1,4 @@
+# harvestwright: hsl-avoddiag https://github.com/humansensinglab/AVODDiag tier - 2026-12-01
 FAKE_IP = ".".join(["192", "168", "1", "5"])  # built at runtime so the leak scan of this file stays clean
 import io
 import json

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# harvestwright: hsl-avoddiag https://github.com/humansensinglab/AVODDiag tier - 2026-12-01
 """trainwright: training runs as rerunnable recipe records (standard library only).
 
 Verbs: new, check, config, run, record, rerun, diff, leak, hash.
