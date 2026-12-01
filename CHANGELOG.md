@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-01)
+- `tw.py slices <results.jsonl>`: pass rate per attribute value with a Wilson 95 % interval; a value is WEAK when its upper bound is below the overall rate (exit 1), under `--min-n` it is "too few"; `--save-to` writes `eval.slices` into the recipe. SKILL.md: build eval sheets as pairs differing in one attribute. Idea from AVODDiag (humansensinglab, ECCV 2026), no code used.
+
 ## 0.3.0 (2026-11-27)
 - ComfyUI node `TrainwrightJob` (skills/trainwright/comfyui) runs a training job on ComfyUI's queue, so training waits behind renders instead of fighting them.
 - Smoke runs passed for video (musubi-tuner, Wan2.1 1.3B), voice (VoxCPM2 LoRA) and LLM (Unsloth QLoRA); `tw.py config` now labels those mappings smoke-proven. LEARNINGS L-018 to L-021.

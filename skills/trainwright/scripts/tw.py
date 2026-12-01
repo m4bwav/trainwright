@@ -458,6 +458,57 @@ def cmd_compare(a):
          "verdict": ("a better" if b > c else "b better") if pv < thr else "not distinguishable", "warn": warn})
 
 
+# ---------- slices ----------
+# harvestwright: hsl-avoddiag https://github.com/humansensinglab/AVODDiag tier - 2026-12-01
+def wilson(k, n, z=1.96):
+    if n == 0:
+        return 0.0, 1.0
+    p = k / n
+    den = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / den
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+def cmd_slices(a):
+    rows = []
+    for line in Path(a.results).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        o = json.loads(line)
+        if "pass" in o:
+            ok = bool(o["pass"])
+        elif "score" in o:
+            ok = float(o["score"]) >= a.threshold
+        else:
+            out({"ok": False, "fail": ["each row needs pass or score"]}, 2)
+        rows.append((o.get("attrs") or {}, ok))
+    if not rows:
+        out({"ok": False, "fail": ["no rows"]}, 2)
+    overall = sum(ok for _, ok in rows) / len(rows)
+    groups = {}
+    for attrs, ok in rows:
+        for k, v in attrs.items():
+            groups.setdefault(f"{k}={v}", []).append(ok)
+    slices, weak = {}, []
+    for key in sorted(groups):
+        g = groups[key]
+        lo, hi = wilson(sum(g), len(g), a.z)
+        s = {"n": len(g), "rate": round(sum(g) / len(g), 4), "ci": [round(lo, 4), round(hi, 4)]}
+        if len(g) < a.min_n:
+            s["flag"] = "too few"
+        elif hi < overall:
+            s["flag"] = "WEAK"
+            weak.append(key)
+        slices[key] = s
+    res = {"items": len(rows), "overall": round(overall, 4), "z": a.z, "slices": slices, "weak": weak}
+    if a.save_to:
+        r = load_json(a.save_to)
+        r.setdefault("eval", {})["slices"] = res
+        save_json(a.save_to, r)
+    out(dict({"ok": not weak}, **res), 1 if weak else 0)
+
+
 # ---------- leak ----------
 def tracked_files(root):
     try:
@@ -512,6 +563,7 @@ def main(argv=None):
     p = sp.add_parser("run"); p.add_argument("recipe"); p.add_argument("config"); p.add_argument("--dry", action="store_true"); p.add_argument("--steps", type=int, default=5); p.set_defaults(f=cmd_run)
     p = sp.add_parser("record"); p.add_argument("recipe"); p.add_argument("--score", action="append"); p.add_argument("--pick"); p.add_argument("--files", nargs="*"); p.add_argument("--vocab", type=int); p.set_defaults(f=cmd_record)
     p = sp.add_parser("compare"); p.add_argument("a"); p.add_argument("b"); p.add_argument("--paired", action="store_true"); p.add_argument("--pairs", type=int, default=1); p.set_defaults(f=cmd_compare)
+    p = sp.add_parser("slices"); p.add_argument("results"); p.add_argument("--min-n", type=int, default=10); p.add_argument("--z", type=float, default=1.96); p.add_argument("--threshold", type=float, default=0.5); p.add_argument("--save-to"); p.set_defaults(f=cmd_slices)
     p = sp.add_parser("rerun"); p.add_argument("recipe"); p.add_argument("name"); p.set_defaults(f=cmd_rerun)
     p = sp.add_parser("diff"); p.add_argument("a"); p.add_argument("b"); p.set_defaults(f=cmd_diff)
     p = sp.add_parser("leak"); p.add_argument("--root", default="."); p.add_argument("--allow-no-terms", action="store_true"); p.set_defaults(f=cmd_leak)

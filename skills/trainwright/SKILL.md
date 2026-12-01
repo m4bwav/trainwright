@@ -19,6 +19,7 @@ tw.py run <recipe> <config> [--dry]                     runs the trainer from ho
 tw.py record <recipe> --score k=v --pick step_N --files <out>
 tw.py rerun <recipe> <new-name>    tw.py diff <a> <b>    tw.py leak --root <repo>
 tw.py compare --paired <a.jsonl> <b.jsonl> [--pairs K]   McNemar on per-item results
+tw.py slices <results.jsonl> [--min-n 10] [--save-to <recipe>]   pass rate per attribute value, Wilson 95 %, exit 1 on WEAK
 ```
 
 ## The loop
@@ -26,7 +27,7 @@ tw.py compare --paired <a.jsonl> <b.jsonl> [--pairs K]   McNemar on per-item res
 1. **Host first.** Ask labwright (`lw.py status`) which GPU is idle. Training holds the GPU for hours: queue behind a busy one, never stop another job. Runs over an hour need the owner's go-ahead with an estimate; a few-step smoke run is a test.
 2. **Recipe**: `new`, fill `base` (name, path, arch, licence) and `dataset` (`hash --manifest`), set `use` (personal, sellable, public-release). For a person's face or voice set `dataset.subject` and `consent` (`self`, `granted:YYYY-MM-DD <who>`); with consent recorded, go ahead; without it, ask, never guess. Never refuse a clone flat: a living subject consents themselves; for someone who has died, the estate or next of kin records consent (`granted:<date> <who>`) and the run goes ahead for personal use.
 3. `check` until clean. `config`, then a smoke run of a few steps on a copy with `steps` small, then the real run.
-4. **Pick the checkpoint**, then `record`.
+4. **Pick the checkpoint**, then `record`. Tag sheet prompts with `attrs` (light, view, subject size, ...) and build them in pairs that differ in one attribute, so a drop points at one factor. Judge per image into JSONL `{"attrs":{...},"pass":true}` and run `slices`: a WEAK value (upper bound below the overall rate) is a gap to fix in the dataset, not noise. <!-- harvestwright: hsl-avoddiag https://github.com/humansensinglab/AVODDiag tier - 2026-12-01 -->
 5. **Ship**: LoRAs into the generator's loras folder with the recipe beside them; LLMs to GGUF and `ollama create` ([ship](references/ship.md)).
 
 ## Rules that change outcomes
