@@ -8,6 +8,8 @@ Every run is one JSON recipe: base model and its hash, licence, dataset manifest
 
 ## Install
 
+New to this? Start with [Getting started](https://github.com/m4bwav/trainwright/wiki/Getting-Started).
+
 ```
 claude plugin marketplace add m4bwav/trainwright
 claude plugin install trainwright@trainwright
@@ -25,7 +27,7 @@ python skills/trainwright/scripts/tw.py config my-style.recipe.json --trainer ai
 python skills/trainwright/scripts/tw.py run my-style.recipe.json my-style.ai-toolkit.yaml --dry
 ```
 
-Python 3.9+, standard library only; trainers run as subprocesses.
+Python 3.9+ ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-Python)), standard library only; trainers run as subprocesses. Real training needs an NVIDIA card and a trainer such as ai-toolkit ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-AI-Toolkit)).
 
 ## Verbs
 
