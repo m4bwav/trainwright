@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261212-1 · 2026-12-12 · LoRA rank shrink; failure-look caption rule
+- because: harvest rd-moss-lora-shrink, rd-spaghetti-t2v (Reddit posts)
+- files: SKILL.md (verbs, The loop), scripts/tw.py (shrink), references/ship.md (LoRAs), references/video.md (Pitfalls)
+- New `shrink` verb truncates a trained LoRA by SVD to chosen ranks and reports size and reconstruction error; video.md gains the caption-the-intent rule for failure-look style LoRAs.
+
 ### C-20261201-1 · 2026-12-01 · per-attribute slice report and one-attribute pairs
 - because: harvest hsl-avoddiag (AVODDiag, ECCV 2026)
 - files: SKILL.md (verbs, The loop), scripts/tw.py (slices)

@@ -222,6 +222,27 @@ class TwTests(unittest.TestCase):
         lo, hi = tw.wilson(40, 74)
         self.assertAlmostEqual(lo, 0.428, 3); self.assertAlmostEqual(hi, 0.649, 3)
 
+    def test_shrink(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy missing")
+        sys.path.insert(0, str(ROOT / "tests")); import lora_fixture
+        for style, conv in (("kohya", False), ("peft", True)):
+            src = lora_fixture.make(str(self.d / f"{style}.safetensors"), seed=3, rank=8, modules=3, dim=64, style=style, conv=conv)
+            code, o = run("shrink", src, "--rank", "1,4,8", "--dtype", "fp32", "--out", str(self.d / "o"))
+            self.assertEqual(code, 0, o)
+            self.assertEqual(o["source_rank"], 8)
+            rs = o["ranks"]
+            self.assertTrue(rs[0]["bytes"] < rs[1]["bytes"] < rs[2]["bytes"], rs)
+            self.assertTrue(rs[0]["rel_error"] > rs[1]["rel_error"] > rs[2]["rel_error"], rs)
+            self.assertLess(rs[2]["rel_error"], 1e-5)  # rank >= source rank reproduces the delta
+            code, b = run("shrink", src, "--rank", "4", "--out", str(self.d / "b"))
+            self.assertLess(b["ranks"][0]["bytes"], rs[1]["bytes"])  # bf16 halves the file
+        (self.d / "x.safetensors").write_bytes((2).to_bytes(8, "little") + b"{}")
+        code, o = run("shrink", str(self.d / "x.safetensors"))
+        self.assertEqual(code, 1, o)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.5.0 (2026-12-12)
+- `tw.py shrink <lora> --rank 1,4,16 [--dtype bf16]`: SVD rank reduction of a trained LoRA (kohya and PEFT key layouts), one file per rank with bytes, energy kept and relative error; needs numpy. Idea from a Reddit post on shrinking turbo LoRAs to rank 1, standard SVD truncation, no code used. `tests/lora_fixture.py` makes synthetic LoRAs.
+- references/video.md: caption intended content, not artefacts, for failure-look style LoRAs.
+
 ## 0.4.0 (2026-12-01)
 - `tw.py slices <results.jsonl>`: pass rate per attribute value with a Wilson 95 % interval; a value is WEAK when its upper bound is below the overall rate (exit 1), under `--min-n` it is "too few"; `--save-to` writes `eval.slices` into the recipe. SKILL.md: build eval sheets as pairs differing in one attribute. Idea from AVODDiag (humansensinglab, ECCV 2026), no code used.
 

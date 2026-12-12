@@ -7,6 +7,7 @@ Put the picked checkpoint where it will be used, with its recipe beside it.
 - Copy the pick into the generator's `models/loras` folder under a step-suffixed name: `<run>-s<step>.safetensors`. Never overwrite a LoRA a running ComfyUI has loaded (Windows locks memory-mapped files).
 - Copy the recipe JSON next to it (`<run>-s<step>.recipe.json`) so anyone can see the base, data, licence and scores.
 - Record the shipped file name in the recipe: `tw.py record <recipe> --pick <step> --files <path>`.
+- **Shrink before shipping.** `tw.py shrink <lora> --rank 1,4,16 [--dtype bf16] [--out DIR]` truncates each module's update (B @ A x alpha/r) by SVD and writes one file per rank (kohya `lora_down/up` with alpha, or PEFT `lora_A/B`). It reports bytes, energy kept and relative error per rank; then render the same seeds and prompts with each and `tw.py compare`, and keep the smallest rank inside your quality loss. Turbo LoRAs of about 1.2 GB fp32 have been reported to hold their effect at rank 1 (9 MB) and rank 4 (19 MB bf16), with fine text the first thing to degrade. Synthetic test: rank-16 LoRA, 272 KB fp32, to 10 KB at rank 1 and 36 KB at rank 4 bf16, rel. error 0.09 at rank 4. <!-- harvestwright: rd-moss-lora-shrink https://www.reddit.com/comments/1yhjkg3/ tier - 2026-12-12 -->
 
 ## LLMs to GGUF and Ollama (unverified until a first run)
 
