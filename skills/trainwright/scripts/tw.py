@@ -2,7 +2,7 @@
 # harvestwright: hsl-avoddiag https://github.com/humansensinglab/AVODDiag tier - 2026-12-01
 """trainwright: training runs as rerunnable recipe records (standard library only).
 
-Verbs: new, check, config, run, record, rerun, diff, leak, hash.
+Verbs: new, check, config, run, record, rerun, diff, leak, hash, compare, slices, shrink.
 Every verb prints JSON. Exit 0 ok, 2 a gate refused (reasons listed), 1 usage error.
 Private facts (trainer paths, hosts, leak terms) come from TRAINWRIGHT_HOME.
 """
@@ -510,6 +510,139 @@ def cmd_slices(a):
     out(dict({"ok": not weak}, **res), 1 if weak else 0)
 
 
+# ---------- shrink (SVD rank reduction of a trained LoRA; needs numpy) ----------
+# harvestwright: rd-moss-lora-shrink https://www.reddit.com/comments/1yhjkg3/ tier - 2026-12-12
+ST_DT = {"F32": ("<f4", 4), "F16": ("<f2", 2), "BF16": ("<u2", 2), "F64": ("<f8", 8),
+         "I64": ("<i8", 8), "I32": ("<i4", 4), "I16": ("<i2", 2), "I8": ("i1", 1), "U8": ("u1", 1), "BOOL": ("u1", 1)}
+LORA_PAIRS = ((".lora_down.weight", ".lora_up.weight"), (".lora_A.weight", ".lora_B.weight"),
+              (".lora.down.weight", ".lora.up.weight"))
+
+
+def st_read(path):
+    """Read a safetensors file into {name: numpy array} (BF16 widened to float32) and its metadata."""
+    import numpy as np
+    raw = Path(path).read_bytes()
+    n = int.from_bytes(raw[:8], "little")
+    head = json.loads(raw[8:8 + n])
+    meta = head.pop("__metadata__", {}) or {}
+    base, tensors = 8 + n, {}
+    for k, v in head.items():
+        dt, _ = ST_DT[v["dtype"]]
+        s, e = v["data_offsets"]
+        arr = np.frombuffer(raw[base + s:base + e], dtype=dt).reshape(v["shape"])
+        if v["dtype"] == "BF16":
+            arr = (arr.astype(np.uint32) << 16).view(np.float32)
+        tensors[k] = arr
+    return tensors, meta
+
+
+def st_write(path, tensors, meta=None, dtype="bf16"):
+    """Write {name: array}; float tensors are cast to dtype (fp32, fp16, bf16 with round-to-nearest-even)."""
+    import numpy as np
+    head, blobs, off = {}, [], 0
+    for k in sorted(tensors):
+        a = np.ascontiguousarray(tensors[k])
+        if a.dtype.kind == "f":
+            a32 = a.astype(np.float32)
+            if dtype == "bf16":
+                u = a32.view(np.uint32)
+                b = ((u + 0x7FFF + ((u >> 16) & 1)) >> 16).astype("<u2")
+                code = "BF16"
+            elif dtype == "fp16":
+                b, code = a32.astype("<f2"), "F16"
+            else:
+                b, code = a32.astype("<f4"), "F32"
+        else:
+            code = {"i8": "I64", "i4": "I32", "i2": "I16", "i1": "I8", "u1": "U8"}[a.dtype.str[1:]]
+            b = a
+        data = b.tobytes()
+        head[k] = {"dtype": code, "shape": list(a.shape), "data_offsets": [off, off + len(data)]}
+        blobs.append(data)
+        off += len(data)
+    if meta:
+        head["__metadata__"] = {str(k): str(v) for k, v in meta.items()}
+    hj = json.dumps(head, separators=(",", ":")).encode()
+    hj += b" " * ((8 - len(hj) % 8) % 8)
+    with open(path, "wb") as f:
+        f.write(len(hj).to_bytes(8, "little"))
+        f.write(hj)
+        for d in blobs:
+            f.write(d)
+
+
+def lora_modules(t):
+    """Yield (prefix, down_key, up_key, alpha_key or None) for every LoRA pair in a state dict."""
+    for k in sorted(t):
+        for dn, up in LORA_PAIRS:
+            if k.endswith(dn):
+                pre = k[:-len(dn)]
+                if pre + up in t:
+                    ak = pre + ".alpha"
+                    yield pre, k, pre + up, (ak if ak in t else None)
+
+
+def lora_delta(t, dk, uk, ak):
+    """Full update B @ A * alpha/r as a 2-D matrix (conv kernels flattened)."""
+    import numpy as np
+    down, up = t[dk].astype(np.float64), t[uk].astype(np.float64)
+    r = down.shape[0]
+    alpha = float(np.asarray(t[ak]).reshape(-1)[0]) if ak else float(r)
+    return (up.reshape(up.shape[0], -1) @ down.reshape(r, -1)) * (alpha / r), r
+
+
+def cmd_shrink(a):
+    try:
+        import numpy as np
+    except ImportError:
+        out({"ok": False, "error": "shrink needs numpy (pip install numpy)"}, 1)
+    src = Path(a.lora)
+    t, meta = st_read(src)
+    mods = list(lora_modules(t))
+    if not mods:
+        out({"ok": False, "error": "no LoRA pairs found (lora_down/lora_up, lora_A/lora_B)"}, 1)
+    ranks = sorted({int(x) for x in str(a.rank).split(",") if x.strip()})
+    if not ranks or ranks[0] < 1:
+        out({"ok": False, "error": "--rank needs positive integers, e.g. 1,4,16"}, 1)
+    outdir = Path(a.out) if a.out else src.parent
+    outdir.mkdir(parents=True, exist_ok=True)
+    svds, orig_rank = {}, 0
+    for pre, dk, uk, ak in mods:
+        d, r = lora_delta(t, dk, uk, ak)
+        orig_rank = max(orig_rank, r)
+        u, s, vt = np.linalg.svd(d, full_matrices=False)
+        svds[pre] = (d, u, s, vt)
+    tot = sum(float((v[2] ** 2).sum()) for v in svds.values()) or 1.0
+    full = sum(float((v[0] ** 2).sum()) for v in svds.values()) or 1.0
+    results = []
+    for rank in ranks:
+        nt = {k: v for k, v in t.items()}
+        kept = err = 0.0
+        for pre, dk, uk, ak in mods:
+            d, u, s, vt = svds[pre]
+            k = min(rank, len(s))
+            sq = np.sqrt(s[:k])
+            up = (u[:, :k] * sq)
+            down = (sq[:, None] * vt[:k])
+            nt[uk] = up.reshape((t[uk].shape[0], k) + tuple(t[uk].shape[2:]))
+            nt[dk] = down.reshape((k,) + tuple(t[dk].shape[1:]))
+            if ak:
+                nt[ak] = np.asarray(float(k), dtype=np.float32).reshape(np.asarray(t[ak]).shape)
+            kept += float((s[:k] ** 2).sum())
+        name = outdir / f"{src.stem}.r{rank}.{a.dtype}.safetensors"
+        m = dict(meta)
+        m.update({"ss_network_dim": str(rank), "ss_network_alpha": str(rank), "shrunk_from": src.name})
+        st_write(name, nt, m, a.dtype)
+        back, _ = st_read(name)
+        for pre, dk, uk, ak in mods:
+            dr, _ = lora_delta(back, dk, uk, ak)
+            err += float(((svds[pre][0] - dr) ** 2).sum())
+        results.append({"rank": rank, "file": str(name), "bytes": name.stat().st_size,
+                        "energy_kept": round(kept / tot, 6), "rel_error": round(math.sqrt(err / full), 6)})
+    out({"ok": True, "source": str(src), "source_bytes": src.stat().st_size, "modules": len(mods),
+         "source_rank": orig_rank, "dtype": a.dtype, "ranks": results,
+         "next": "render the same seeds and prompts with each file and run tw.py compare; keep the smallest rank inside your quality loss"})
+
+
 # ---------- leak ----------
 def tracked_files(root):
     try:
@@ -565,6 +698,7 @@ def main(argv=None):
     p = sp.add_parser("record"); p.add_argument("recipe"); p.add_argument("--score", action="append"); p.add_argument("--pick"); p.add_argument("--files", nargs="*"); p.add_argument("--vocab", type=int); p.set_defaults(f=cmd_record)
     p = sp.add_parser("compare"); p.add_argument("a"); p.add_argument("b"); p.add_argument("--paired", action="store_true"); p.add_argument("--pairs", type=int, default=1); p.set_defaults(f=cmd_compare)
     p = sp.add_parser("slices"); p.add_argument("results"); p.add_argument("--min-n", type=int, default=10); p.add_argument("--z", type=float, default=1.96); p.add_argument("--threshold", type=float, default=0.5); p.add_argument("--save-to"); p.set_defaults(f=cmd_slices)
+    p = sp.add_parser("shrink"); p.add_argument("lora"); p.add_argument("--rank", default="1,4,16"); p.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16"); p.add_argument("--out"); p.set_defaults(f=cmd_shrink)
     p = sp.add_parser("rerun"); p.add_argument("recipe"); p.add_argument("name"); p.set_defaults(f=cmd_rerun)
     p = sp.add_parser("diff"); p.add_argument("a"); p.add_argument("b"); p.set_defaults(f=cmd_diff)
     p = sp.add_parser("leak"); p.add_argument("--root", default="."); p.add_argument("--allow-no-terms", action="store_true"); p.set_defaults(f=cmd_leak)
