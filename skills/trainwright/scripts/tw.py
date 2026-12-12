@@ -597,7 +597,10 @@ def cmd_shrink(a):
     except ImportError:
         out({"ok": False, "error": "shrink needs numpy (pip install numpy)"}, 1)
     src = Path(a.lora)
-    t, meta = st_read(src)
+    try:
+        t, meta = st_read(src)
+    except (OSError, ValueError, KeyError) as e:
+        out({"ok": False, "error": f"not a readable safetensors file: {src} ({type(e).__name__})"}, 1)
     mods = list(lora_modules(t))
     if not mods:
         out({"ok": False, "error": "no LoRA pairs found (lora_down/lora_up, lora_A/lora_B)"}, 1)
@@ -612,6 +615,10 @@ def cmd_shrink(a):
         orig_rank = max(orig_rank, r)
         u, s, vt = np.linalg.svd(d, full_matrices=False)
         svds[pre] = (d, u, s, vt)
+    over = [r for r in ranks if r > orig_rank]
+    ranks = [r for r in ranks if r <= orig_rank]
+    if not ranks:
+        out({"ok": False, "error": f"every --rank is above the source rank {orig_rank}: nothing to shrink"}, 1)
     tot = sum(float((v[2] ** 2).sum()) for v in svds.values()) or 1.0
     full = sum(float((v[0] ** 2).sum()) for v in svds.values()) or 1.0
     results = []
@@ -641,6 +648,7 @@ def cmd_shrink(a):
                         "energy_kept": round(kept / tot, 6), "rel_error": round(math.sqrt(err / full), 6)})
     out({"ok": True, "source": str(src), "source_bytes": src.stat().st_size, "modules": len(mods),
          "source_rank": orig_rank, "dtype": a.dtype, "ranks": results,
+         "skipped_ranks": [{"rank": r, "why": f"above source rank {orig_rank}"} for r in over],
          "next": "render the same seeds and prompts with each file and run tw.py compare; keep the smallest rank inside your quality loss"})
 
 

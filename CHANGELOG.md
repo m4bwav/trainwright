@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.5.1 (2026-12-12)
+- `tw.py shrink`: ranks above the source rank are listed under `skipped_ranks` instead of writing a file larger than the source; an empty or unreadable file gives a clean error and exit 1. Found by the harvest's independent rerun.
+
 ## 0.5.0 (2026-12-12)
 - `tw.py shrink <lora> --rank 1,4,16 [--dtype bf16]`: SVD rank reduction of a trained LoRA (kohya and PEFT key layouts), one file per rank with bytes, energy kept and relative error; needs numpy. Idea from a Reddit post on shrinking turbo LoRAs to rank 1, standard SVD truncation, no code used. `tests/lora_fixture.py` makes synthetic LoRAs.
 - references/video.md: caption intended content, not artefacts, for failure-look style LoRAs.

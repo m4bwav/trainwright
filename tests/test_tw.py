@@ -242,6 +242,15 @@ class TwTests(unittest.TestCase):
         (self.d / "x.safetensors").write_bytes((2).to_bytes(8, "little") + b"{}")
         code, o = run("shrink", str(self.d / "x.safetensors"))
         self.assertEqual(code, 1, o)
+        (self.d / "empty.safetensors").write_bytes(b"")  # 0 bytes: a clean error, not a traceback
+        code, o = run("shrink", str(self.d / "empty.safetensors"), "--rank", "4")
+        self.assertEqual(code, 1, o)
+        self.assertIn("not a readable safetensors", o["error"])
+        code, o = run("shrink", src, "--rank", "4,64", "--out", str(self.d / "c"))  # 64 > source rank 8
+        self.assertEqual([r["rank"] for r in o["ranks"]], [4])
+        self.assertEqual(o["skipped_ranks"][0]["rank"], 64)
+        code, o = run("shrink", src, "--rank", "64")
+        self.assertEqual(code, 1, o)
 
 
 if __name__ == "__main__":
