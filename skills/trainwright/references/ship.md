@@ -1,4 +1,5 @@
 # Ship
+<!-- harvestwright: rd-moss-lora-shrink https://www.reddit.com/comments/1yhjkg3/ tier - 2026-12-12 -->
 
 Put the picked checkpoint where it will be used, with its recipe beside it.
 
