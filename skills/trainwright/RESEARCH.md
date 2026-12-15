@@ -30,6 +30,11 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 
 ## Findings log
 
+### R-20261214-1 · 2026-12-14 · Finding watermarks in a training set
+- Summary: an MIT watermark remover detects marks with Florence-2 open-vocabulary detection (prompt `watermark`, or a named mark such as a stock-photo brand), drops boxes over 10% of the image as false positives, and has a detect-only preview that lists boxes without editing. The detect-only pass is the missing "how" for L-011; read from the source, not run here (model downloads). Magnitude 0.2.
+- Track: practice
+- Sources: https://github.com/ishandutta2007/ultimate-watermark-remover-gui
+
 ### R-20261119-3 · 2026-11-19 · Bare baseline decides which rules stay
 - Summary: 7 cases bare; same-name resume and save-every-100/early peak failed, the rest passed. Magnitude 0.6 for the skill's scope.
 - Track: testing
