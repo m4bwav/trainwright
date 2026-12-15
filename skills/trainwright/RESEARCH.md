@@ -30,6 +30,11 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 
 ## Findings log
 
+### R-20261214-2 · 2026-12-14 · Reference editing before a character LoRA
+- Summary: a r/StableDiffusion post (score 674, 73 comments) makes a consistent character with no LoRA: a character sheet plus a generated pose stand-in (faceless light grey full-body suit on white) into an image-edit model, keeping the stand-in's pose and the sheet's character. Commenters: separate views beat one multi-panel sheet; the shown case is easy because character and stand-ins share one model and style; reference edits do not yet replace a good LoRA; proportions slipped in one edit. Nothing measured in the thread. A two-picture edit with a rendered mannequin as the pose source was measured in pixelwright (R-20261113-1: 3 poses copied on 3 people). Feeds the try-editing-first line in references/image.md. Magnitude 0.2.
+- Track: practice
+- Sources: https://www.reddit.com/r/StableDiffusion/comments/1yfddj4/use_character_sheet_pose_with_image_edit_models/
+
 ### R-20261214-1 · 2026-12-14 · Finding watermarks in a training set
 - Summary: an MIT watermark remover detects marks with Florence-2 open-vocabulary detection (prompt `watermark`, or a named mark such as a stock-photo brand), drops boxes over 10% of the image as false positives, and has a detect-only preview that lists boxes without editing. The detect-only pass is the missing "how" for L-011; read from the source, not run here (model downloads). Magnitude 0.2.
 - Track: practice
