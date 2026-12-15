@@ -39,7 +39,7 @@ Always add `--gradient_checkpointing --mixed_precision bf16 --sdpa --save_model_
 ## Datasets
 
 - Never train on a wrong picture. Drop a generated view after two failed reseeds; rerun only the missing views so dropped ones are not refilled.
-- Clean reference pictures first: small emblems and logos get learned and copied.
+- Clean reference pictures first: small emblems, logos and watermarks get learned and copied. In a collected set, find them with a detect-only pass before training: an open-vocabulary detector (Florence-2 `<OPEN_VOCABULARY_DETECTION>`, prompt `watermark` or the mark's own name) on every picture, boxes over about 10% of the picture rejected as false positives, every hit read by eye. Then crop, inpaint or drop the picture (R-20261214-1; the route is a public tool's, not measured here).
 - Synthetic datasets from a strong generator work for characters.
 - Captions from a local vision model are fine; read a sample before training.
 - For a canon look the generator keeps getting wrong, edit the canon picture instead of re-prompting, and show one face test before any batch.
