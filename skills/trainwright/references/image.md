@@ -13,6 +13,8 @@ Character, style, object and UI LoRAs on a 16 GB GPU. Brand LoRAs belong to bran
 
 Use a third-party LoRA when one already does the job; train only when none does.
 
+For a recurring character, try reference editing before a character LoRA: crops of one turnaround sheet (one view per file) as the character pictures, plus a pose picture, into an image-edit model ("put the character from picture 2 in the pose of picture 1"). The pose picture can be a text-to-image figure in a plain grey full-body suit that hides the face, on a plain backdrop. Train when identity or proportions drift across the poses the project needs, or when the project's style is far from the edit model's own. Forum reports, unmeasured (R-20261214-2).
+
 ## Starting settings (ai-toolkit, 16 GB)
 
 `config`: rank 16-32, alpha = rank, lr 1e-4, batch 1, resolution 768-1024, `quant: qfloat8`, `low_vram: true`, `save_every: 100`, steps about 5 per image (400-1,500), seed fixed. Keep 20+ saves; never only the last.
