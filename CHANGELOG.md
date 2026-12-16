@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- references/eval.md and RESEARCH R-20261216-1: score a GGUF quant by KL against the unquantized model, plus a loop check (from the QDA paper, arXiv 2611.23388).
 
 ## 0.5.1 (2026-12-12)
 - `tw.py shrink`: ranks above the source rank are listed under `skipped_ranks` instead of writing a file larger than the source; an empty or unreadable file gives a clean error and exit 1. Found by the harvest's independent rerun.
