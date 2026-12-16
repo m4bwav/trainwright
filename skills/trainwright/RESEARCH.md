@@ -30,6 +30,12 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 
 ## Findings log
 
+### R-20261216-1 · 2026-12-16 · PocketRL and ComputeWise papers (dair-ai weekly list)
+- Summary: PocketRL (arXiv 2611.37942, Apache-2.0 code at github.com/dualverse-ai/pocketrl) runs RL from verifiable rewards on one consumer card. It keeps 16-bit weights plus the 4-bit rounding remainder (plain 16-bit loses about 8 points) and projects the gradient (45.5% of it kept, against 7.3% for random projection). A 7B needs about 18 GiB of persistent memory, with a measured peak of 22.5 GiB, so it does not fit 16 GB. The 1.5B peaked at 14.3 GiB on a 32 GB card; a 16 GB fit is unverified. ComputeWise (arXiv 2611.31027, Apache-2.0) found research agents put only 52% of GPU time into needed runs. Writing the plan before launch (decision rule, needed runs, interim stopping points), with code dispatching the jobs, removed about 90% of the waste. "Keep the GPU busy" hints made it worse.
+- Track: subject
+- Sources: https://arxiv.org/abs/2611.37942 , https://arxiv.org/abs/2611.31027
+- Applied: C-20261216-1
+
 ### R-20261214-2 · 2026-12-14 · Reference editing before a character LoRA
 - Summary: a r/StableDiffusion post (score 674, 73 comments) makes a consistent character with no LoRA: a character sheet plus a generated pose stand-in (faceless light grey full-body suit on white) into an image-edit model, keeping the stand-in's pose and the sheet's character. Commenters: separate views beat one multi-panel sheet; the shown case is easy because character and stand-ins share one model and style; reference edits do not yet replace a good LoRA; proportions slipped in one edit. Nothing measured in the thread. A two-picture edit with a rendered mannequin as the pose source was measured in pixelwright (R-20261113-1: 3 poses copied on 3 people). Feeds the try-editing-first line in references/image.md. Magnitude 0.2.
 - Track: practice

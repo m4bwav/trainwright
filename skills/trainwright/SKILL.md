@@ -35,6 +35,7 @@ tw.py shrink <lora.safetensors> --rank 1,4,16 [--dtype bf16]   SVD rank reductio
 
 - **A new run name every time.** ai-toolkit, and most trainers, *resume* a run whose output folder already exists instead of starting over or overwriting: the "new" LoRA silently continues the old one. To retrain, use `tw.py rerun <recipe> <new-name>`; to extend a LoRA on purpose, start a new name from it (`pretrained_lora_path`). `check` refuses a non-empty output folder.
 - **Save every 100 steps and pick early.** Style and subject LoRAs often peak in the first few hundred steps and then overcook (90 images, rank 32, lr 1e-4: best at 250, collapsed by 500). Keep every checkpoint, render the held-out sheet at each, and lower lr or rank before adding steps. Never keep only the last step, even when the user says they will use the final one: write `save_every: 100` anyway and say why.
+- **Plan the runs before launching any.** Write down the decision rule, which runs are needed and which are only checks, and where each may stop early; start the longest needed run first. Agents left to fill a GPU waste about half its time on runs nobody needed (R-20261216-1).
 - Judge where the model will be used: a LoRA trained on a base model can barely show on its turbo variant, and trainer samples skip any companion LoRA.
 
 Per kind, read only the one you need: [image LoRA](references/image.md), [video LoRA](references/video.md), [voice](references/voice.md), [LLM](references/llm.md), [eval](references/eval.md), [ship](references/ship.md), [hardware](references/hardware.md).
