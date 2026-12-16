@@ -30,6 +30,12 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 
 ## Findings log
 
+### R-20261216-1 · 2026-12-16 · Scoring a quant by KL against the unquantized model
+- Track: practice
+- harvestwright: 2611.23388 https://arxiv.org/abs/2611.23388 tier - 2026-12-16
+- Summary: QDA (MIT and NVIDIA) lets an agent design a post-training quantization recipe per model and precision, and makes each round cheap by scoring candidates in minutes by mean KL divergence of their next-token distributions from the unquantized model's, on reasoning traces the agent never sees; promising ones then get the slow benchmark. Two lessons carry over to our case (quantizing a small fine-tune to GGUF): score the quant against the unquantized model on a fixed set of outputs the base model wrote (llama.cpp's perplexity tool has a KL mode) instead of eyeballing a few prompts, and call differences inside the rebuild spread ties; and still generate a few long answers and count loops and cut-offs, since the paper saw a quant with lower KL that looped. Read only, no GPU run. Magnitude 0.2.
+- Sources: https://arxiv.org/abs/2611.23388
+
 ### R-20261216-1 · 2026-12-16 · PocketRL and ComputeWise papers (dair-ai weekly list)
 - Summary: PocketRL (arXiv 2611.37942, Apache-2.0 code at github.com/dualverse-ai/pocketrl) runs RL from verifiable rewards on one consumer card. It keeps 16-bit weights plus the 4-bit rounding remainder (plain 16-bit loses about 8 points) and projects the gradient (45.5% of it kept, against 7.3% for random projection). A 7B needs about 18 GiB of persistent memory, with a measured peak of 22.5 GiB, so it does not fit 16 GB. The 1.5B peaked at 14.3 GiB on a 32 GB card; a 16 GB fit is unverified. ComputeWise (arXiv 2611.31027, Apache-2.0) found research agents put only 52% of GPU time into needed runs. Writing the plan before launch (decision rule, needed runs, interim stopping points), with code dispatching the jobs, removed about 90% of the waste. "Keep the GPU busy" hints made it worse.
 - Track: subject
