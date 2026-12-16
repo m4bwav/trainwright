@@ -9,6 +9,7 @@ QLoRA on a 16 GB GPU. Using local models belongs to local-delegate; cloud traini
 | Unsloth | fastest, Windows supported, exports GGUF | 7-8B 4-bit QLoRA comfortable; up to about 14B tight |
 | TRL (`SFTTrainer`) + PEFT + bitsandbytes | plain Hugging Face stack, SFT/DPO/GRPO | 7-8B with 4-bit |
 | Axolotl | YAML-driven; Linux or WSL first | 7-8B QLoRA |
+| PocketRL (RLVR, arXiv 2611.37942) | RL from verifiable rewards on one card; 16-bit weights + 4-bit remainder, projected gradients | 7B does not fit (22.5 GiB peak); 1.5B peaked 14.3 GiB on 32 GB, 16 GB unverified |
 
 Prefer an ungated base (Qwen, Mistral, Gemma, Phi family) and read its licence; a gated or restrictive base licence carries to the fine-tune.
 

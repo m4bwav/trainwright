@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261216-1 · 2026-12-16 · PocketRL row; plan before launching GPU runs
+- because: R-20261216-1 (harvest of papers 2611.37942, 2611.31027)
+- files: references/llm.md (Trainer choice), SKILL.md (Rules that change outcomes), RESEARCH.md
+- Adds the PocketRL fit row and a rule to write the decision rule, the needed runs and the interim stopping points before launching, with the longest needed job started first.
+
 ### C-20261212-1 · 2026-12-12 · LoRA rank shrink; failure-look caption rule
 - because: harvest rd-moss-lora-shrink, rd-spaghetti-t2v (Reddit posts)
 - files: SKILL.md (verbs, The loop), scripts/tw.py (shrink), references/ship.md (LoRAs), references/video.md (Pitfalls)
