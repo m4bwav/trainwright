@@ -79,3 +79,10 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 - Sources: https://arxiv.org/abs/2606.26797
 - Magnitude: minor (backlog seed)
 - Applied: none
+
+### R-20261217-2 · 2026-12-17 · LoRA Scope: Semantic Change Probing for LoRA Search and Evaluation
+- Summary: Describes a LoRA by the CLIP-space difference between matched base and adapted generations on diagnostic prompts, scoring stability, precision and strength. A cheap eval for trainwright's image LoRAs: same prompts and seeds with and without the LoRA, measure the shift.
+- Track: subject
+- Sources: https://arxiv.org/abs/2612.14821
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
