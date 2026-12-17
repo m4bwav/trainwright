@@ -10,6 +10,7 @@ QLoRA on a 16 GB GPU. Using local models belongs to local-delegate; cloud traini
 | TRL (`SFTTrainer`) + PEFT + bitsandbytes | plain Hugging Face stack, SFT/DPO/GRPO | 7-8B with 4-bit |
 | Axolotl | YAML-driven; Linux or WSL first | 7-8B QLoRA |
 | PocketRL (RLVR, arXiv 2611.37942) | RL from verifiable rewards on one card; 16-bit weights + 4-bit remainder, projected gradients | 7B does not fit (22.5 GiB peak); 1.5B peaked 14.3 GiB on 32 GB, 16 GB unverified |
+| LoGRA (arXiv 2610.06647, NVIDIA Molt) | full-weight RL with rank-256 gradient sketches and a predicted-KL step budget; LoRA beat it at 1.5B on score and speed | none measured; 7B 17.3 GiB average per GPU on 4x80 GB |
 
 Prefer an ungated base (Qwen, Mistral, Gemma, Phi family) and read its licence; a gated or restrictive base licence carries to the fine-tune.
 

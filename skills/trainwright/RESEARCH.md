@@ -30,6 +30,12 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 
 ## Findings log
 
+### R-20261216-2 · 2026-12-16 · Practice: LoGRA low-rank gradient sketches for RL post-training
+- Track: practice
+- harvestwright: 2610.06647 https://arxiv.org/abs/2610.06647 tier - 2026-12-16
+- Summary: LoGRA (NVIDIA Molt) runs full-weight RL with rank-256 gradient sketches plus a step size scaled to a predicted-KL budget. Memory fell 45.7 percent at 7B (31.8 to 17.3 GiB average), but per GPU on 4 GPUs of 80 GB sharing one model: no figure for one 16 GB card. At 1.5B LoRA used more memory (13.4 vs 8.7 GiB peak) yet scored higher and ran faster. Licence of Molt not checked. Row added to references/llm.md as unverified for 16 GB.
+- Sources: https://arxiv.org/abs/2610.06647
+
 ### R-20261216-1 · 2026-12-16 · Scoring a quant by KL against the unquantized model
 - Track: practice
 - harvestwright: 2611.23388 https://arxiv.org/abs/2611.23388 tier - 2026-12-16
