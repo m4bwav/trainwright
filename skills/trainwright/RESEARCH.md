@@ -72,3 +72,10 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 - Summary: no multi-kind local training skill with records exists; HF model-trainer is cloud LLM only. Name "trainwright" free in software.
 - Track: tooling
 - Sources: https://huggingface.co/blog/hf-skills-training , https://github.com/huggingface/skills , https://glama.ai/mcp/servers/@OtotaO/unsloth-mcp-server
+
+### R-20261217-1 · 2026-12-17 · Early-token loss selects SFT reasoning data
+- Summary: arXiv 2606.26797 ranks SFT examples by loss on the first 100 reasoning tokens at a randomly perturbed checkpoint and groups them by loss patterns; 91% fewer tokens than full-trace selectors, gain over the next-best selector 1.1 to 1.7 points, no CIs. No trainwright step selects data yet. Seed: tw.py select --early-loss 100 --noise SIGMA, built only for a real SFT job and tested against random selection with mlwright compare on 3 seeds plus a held-out eval set.
+- Track: subject
+- Sources: https://arxiv.org/abs/2606.26797
+- Magnitude: minor (backlog seed)
+- Applied: none
