@@ -86,3 +86,10 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 - Sources: https://arxiv.org/abs/2612.14821
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261218-1 · 2026-12-18 · Harness Evolution Hits a Ceiling: When Weight Training Should Begin
+- Summary: Labelling failed agent trajectories by the first signal that fires separates process failures (blocked calls, loops, step-budget exhaustion), which harness evolution fixes, from content failures (a poor delivered plan), which need weight training. LoRA adapters trained on evolved-harness trajectories kept the gain (+0.13 held-out; on 9B the adapter alone matched full harness evolution). For trainwright: classify failures as process vs content before choosing to fine-tune, and fine-tune on trajectories from the improved harness.
+- Track: subject
+- Sources: https://arxiv.org/abs/2610.11655
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
