@@ -30,6 +30,13 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 
 ## Findings log
 
+### R-20261221-1 · 2026-12-21 · Practice: two published edit-LoRA recipes (late blocks only, a resolution curriculum, an add-on trained over a frozen companion)
+- Track: practice
+- harvestwright: mayradai-hf https://huggingface.co/Mayradai tier - 2026-12-21
+- Summary: one Hugging Face author's two model cards, read, not reproduced. (1) A restore LoRA for Ideogram 4.6 dev, trained in ai-toolkit: rank 32 on the late transformer blocks 18-33 only (96 modules), a resolution curriculum of 512/768, then 1024, then 1536 px, the release taken from stage 3 at step 3,300, and every caption the one fixed prompt the user must type. (2) An ID LoRA for face and head swaps on Qwen-Image 2.1, trained on the turbo checkpoint (the model it is used on) with the author's Quality LoRA frozen at 1.0, rank 16, 3,000 steps, and no before/after pairs: the losses compare identity, head pose, expression and the untouched areas with the input photos. The card publishes a strength sweep (0.4, 0.6, 0.8, 1.0) on six swaps and a success rule (ArcFace at least 0.5 and head within 10 degrees), with base and companion-only columns beside it: 30/57 base, 30/57 companion only, 53/57 with the add-on at 0.6.
+- Fits rules already here: base vs turbo (train on the variant you serve) and companion LoRAs (judge in the real graph). New, untested here: limiting a task LoRA to late blocks, stepping resolution up during training, and training an add-on with its companion frozen at the strength it will be used at, then scoring it only together. Candidates for references/image.md once a run measures one of them.
+- Sources: https://huggingface.co/Mayradai/ID4.6_Upscale_lora, https://huggingface.co/Mayradai/Qwen2.1_quality_lora (both non-commercial licences; weights not downloaded)
+
 ### R-20261216-2 · 2026-12-16 · Practice: LoGRA low-rank gradient sketches for RL post-training
 - Track: practice
 - harvestwright: 2610.06647 https://arxiv.org/abs/2610.06647 tier - 2026-12-16
