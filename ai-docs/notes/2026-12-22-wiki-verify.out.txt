@@ -1,0 +1,783 @@
+tw.py of trainwright 0.6.0, Python 3.14.6, win32
+
+=== new
+$ python tw.py new image-lora my-style
+{
+ "ok": true,
+ "recipe": "my-style.recipe.json",
+ "next": "write use, base.name, base.licence, base.arch and output.dir (<folder>/<name>); tw.py hash --into fills base and dataset; then tw.py check"
+}
+exit 0
+
+=== new-exists
+$ python tw.py new image-lora my-style
+{
+ "ok": false,
+ "error": "my-style.recipe.json exists; pick a new name or --force"
+}
+exit 1
+
+=== new-badkind
+$ python tw.py new audio x
+{
+ "ok": false,
+ "error": "kind must be one of image-lora, video-lora, voice, llm"
+}
+exit 1
+
+=== skeleton
+{
+ "trainwright": 1,
+ "name": "my-style",
+ "kind": "image-lora",
+ "use": "personal",
+ "trainer": {
+  "name": "ai-toolkit",
+  "version": ""
+ },
+ "base": {
+  "name": "",
+  "path": "",
+  "arch": "",
+  "sha256": "",
+  "licence": "",
+  "terms_ok": "",
+  "gated": false
+ },
+ "dataset": {
+  "root": "",
+  "items": [],
+  "captions": "",
+  "subject": "",
+  "consent": "",
+  "licence": ""
+ },
+ "config": {
+  "rank": 16,
+  "alpha": 16,
+  "lr": 0.0001,
+  "steps": 1000,
+  "batch": 1,
+  "resolution": 1024,
+  "save_every": 100,
+  "seed": 42,
+  "quant": "auto",
+  "low_vram": true,
+  "trigger": ""
+ },
+ "eval": {
+  "sheet": [],
+  "strengths": [
+   0.0,
+   0.6,
+   0.8,
+   1.0
+  ],
+  "judge": "artwright-judge",
+  "scores": {},
+  "picked": ""
+ },
+ "runs": [],
+ "output": {
+  "dir": "",
+  "files": []
+ }
+}
+
+=== check-empty
+$ python tw.py check my-style.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "base.name is empty",
+  "base.path is empty",
+  "base.licence is empty",
+  "base.sha256 is empty (tw.py hash <file or folder> --into <recipe>; for a Hugging Face id write the commit into base.revision)",
+  "dataset.items is empty (tw.py hash <folder> --manifest --source \"<where from>\" --into <recipe> fills it)",
+  "output.dir is empty: write <folder>/<name>. Without it the trainer uses its own default folder, where an older run of this name would be resumed"
+ ],
+ "warn": [
+  "dataset.licence is empty: the run stays personal until it says what the data allows",
+  "base.arch is empty: ai-toolkit then loads the base as SD 1.5; write zimage, flux2_klein_4b, sdxl ... (references/image.md)"
+ ]
+}
+exit 2
+
+=== hash-base
+$ python tw.py hash base.safetensors
+{
+ "ok": true,
+ "file": "base.safetensors",
+ "sha256": "c2f1b96774221247cf2d2908709b53940b2a4c4b23ccc3c9dfad40f74a75c9b9"
+}
+exit 0
+
+=== hash-base-into
+$ python tw.py hash base.safetensors --into my-style.recipe.json
+{
+ "ok": true,
+ "file": "base.safetensors",
+ "sha256": "c2f1b96774221247cf2d2908709b53940b2a4c4b23ccc3c9dfad40f74a75c9b9",
+ "filled": "base.path, base.sha256"
+}
+exit 0
+
+=== hash-manifest
+$ python tw.py hash datasets/my-style --manifest --source "own photos"
+{
+ "ok": true,
+ "root": "datasets\\my-style",
+ "count": 4,
+ "left_out": [],
+ "items": [
+  {
+   "file": "img1.png",
+   "sha256": "3f0aadd1667d7b31846d4aa043295e21c03f791d7d4c10ff9a150a71a9d40ea2",
+   "source": "own photos"
+  },
+  {
+   "file": "img1.txt",
+   "sha256": "80ab943597ec8dc055c3d1efd77b07acc2157f0de60b53ccab7375803a31ecb0",
+   "source": "own photos"
+  },
+  {
+   "file": "img2.png",
+   "sha256": "7a5e9fd544fdc40e6697937f9fc33daf325ea54d86e8d50ef736fac8513cfad9",
+   "source": "own photos"
+  },
+  {
+   "file": "img2.txt",
+   "sha256": "f8125d97960d2bea660de8f02d325b5b1b27cd49566ab7760f019036ed38a416",
+   "source": "own photos"
+  }
+ ]
+}
+exit 0
+
+=== hash-manifest-into
+$ python tw.py hash datasets/my-style --manifest --source "own photos" --into my-style.recipe.json
+{
+ "ok": true,
+ "root": "datasets\\my-style",
+ "count": 4,
+ "left_out": [],
+ "filled": "dataset.root, dataset.items",
+ "without_source": 0
+}
+exit 0
+
+=== check-clean
+$ python tw.py check my-style.recipe.json --shallow
+{
+ "ok": true,
+ "fail": [],
+ "warn": []
+}
+exit 0
+
+=== config
+$ python tw.py config my-style.recipe.json
+{
+ "ok": true,
+ "trainer": "ai-toolkit",
+ "config": "my-style.ai-toolkit.yaml",
+ "proven_on_real_trainer": true,
+ "chosen": {
+  "quant": "qfloat8",
+  "quant_te": "qfloat8",
+  "noise_scheduler": "flowmatch",
+  "timestep_type": "weighted"
+ }
+}
+exit 0
+
+=== config-yaml
+job: "extension"
+config:
+  name: "my-style"
+  process:
+    - type: "sd_trainer"
+      training_folder: "<tmp>/output"
+      training_seed: 42
+      device: "cuda:0"
+      trigger_word: "mystyle"
+      network:
+        type: "lora"
+        linear: 16
+        linear_alpha: 16
+      save:
+        dtype: "float16"
+        save_every: 100
+        max_step_saves_to_keep: 50
+      datasets:
+        - folder_path: "<tmp>/datasets/my-style"
+          caption_ext: "txt"
+          caption_dropout_rate: 0.05
+          resolution:
+            - 1024
+      train:
+        batch_size: 1
+        steps: 1000
+        gradient_accumulation: 1
+        train_unet: true
+        train_text_encoder: false
+        gradient_checkpointing: true
+        noise_scheduler: "flowmatch"
+        optimizer: "adamw8bit"
+        lr: 0.0001
+        dtype: "bf16"
+        disable_sampling: false
+        timestep_type: "weighted"
+      model:
+        name_or_path: "<tmp>/base.safetensors"
+        quantize: true
+        qtype: "qfloat8"
+        quantize_te: true
+        qtype_te: "qfloat8"
+        low_vram: true
+        arch: "zimage"
+      sample:
+        sampler: "flowmatch"
+        sample_every: 100
+        width: 1024
+        height: 1024
+        seed: 42
+        walk_seed: false
+        sample_steps: 25
+        guidance_scale: 4.0
+        prompts:
+          - "a photo"
+meta:
+  name: "my-style"
+  version: "1.0"
+  trainwright_recipe: true
+
+=== config-kohya
+$ python tw.py config my-style.recipe.json --trainer kohya
+{
+ "ok": true,
+ "trainer": "kohya",
+ "config": "my-style.kohya.json",
+ "proven_on_real_trainer": false,
+ "note": "a list of settings, not a file kohya reads: map them with references/image.md, smoke-test a few steps, start it with tw.py run <recipe> -- <command>"
+}
+exit 0
+
+=== run-dry
+$ python tw.py run my-style.recipe.json my-style.ai-toolkit.yaml --dry
+{
+ "ok": true,
+ "fail": [],
+ "warn": [],
+ "dry": true,
+ "would_run": [
+  "/opt/ai-toolkit/venv/bin/python",
+  "/opt/ai-toolkit/run.py",
+  "<tmp>\\my-style.ai-toolkit.yaml"
+ ]
+}
+exit 0
+
+=== run-steps
+$ python tw.py run my-style.recipe.json my-style.ai-toolkit.yaml --steps 5
+{
+ "ok": false,
+ "error": "run takes the steps from the trainer's config. A smoke run is a copy: tw.py rerun <recipe> <name>-smoke --steps N, then config and run that"
+}
+exit 1
+
+=== smoke
+$ python tw.py rerun my-style.recipe.json my-style-smoke --steps 5
+{
+ "ok": true,
+ "recipe": "my-style-smoke.recipe.json",
+ "fail": [],
+ "warn": [],
+ "note": "a copy that trains 5 steps: tw.py config and tw.py run it to prove the setup"
+}
+exit 0
+
+=== gate-sell-nc
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "base is under the Qwen Research License, which is non-commercial: what is trained on it cannot be sold; a commercial licence you hold is written as base.licence 'licensed: <reference>'"
+ ],
+ "warn": []
+}
+exit 2
+
+=== gate-sell-conditions
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "Krea 2 Community License: commercial use, outputs included, only under $1M yearly revenue; a shared model's name begins with 'Krea'. Check each condition and write into base.terms_ok what you checked and when"
+ ],
+ "warn": []
+}
+exit 2
+
+=== gate-sell-unknown
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "base licence 'house-licence' is not one this check knows: read it, then write into base.terms_ok what it allows and when you read it"
+ ],
+ "warn": []
+}
+exit 2
+
+=== gate-data-licence
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "dataset.licence is empty: a public-release model has to know what its data allows"
+ ],
+ "warn": []
+}
+exit 2
+
+=== gate-consent
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "dataset subject 'a friend' has no consent record (self | granted:YYYY-MM-DD <who> | public-domain | licensed:<terms> | synthetic)"
+ ],
+ "warn": []
+}
+exit 2
+
+=== gate-strength
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "eval.strengths lacks 0.0: every strength sweep needs a strength-0 control"
+ ],
+ "warn": []
+}
+exit 2
+
+=== gate-name
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "output.dir ends in 'other-name' but the run is named 'my-style', and ai-toolkit writes to output\\my-style: make them match"
+ ],
+ "warn": []
+}
+exit 2
+
+=== gate-gated
+$ python tw.py check gate.recipe.json --shallow
+{
+ "ok": true,
+ "fail": [],
+ "warn": [
+  "gated base: whoever repeats this run needs an account there and has to accept its terms first"
+ ]
+}
+exit 0
+
+=== gate-files
+$ python tw.py check gate.recipe.json
+{
+ "ok": false,
+ "fail": [
+  "1 dataset files changed since the manifest: ['img1.txt']",
+  "1 dataset files are in the folder but not in the manifest, and the trainer would read them: ['img3.png']"
+ ],
+ "warn": []
+}
+exit 2
+
+=== run-command
+$ python tw.py run my-style.recipe.json -- python train.py output/my-style/my-style.safetensors 42
+{
+ "ok": true,
+ "run": {
+  "started": "2026-12-22T11:52:04",
+  "cmd": [
+   "python",
+   "train.py",
+   "output/my-style/my-style.safetensors",
+   "42"
+  ],
+  "steps": 1000,
+  "log": "my-style.recipe.log",
+  "ended": "2026-12-22T11:52:05",
+  "exit": 0
+ },
+ "warn": []
+}
+exit 0
+
+=== gate-collision
+$ python tw.py check my-style.recipe.json --shallow
+{
+ "ok": false,
+ "fail": [
+  "output.dir output/my-style is not empty: ai-toolkit and VoxCPM resume a run of the same name, other trainers overwrite its files; use a new name (tw.py rerun)"
+ ],
+ "warn": []
+}
+exit 2
+
+=== record
+$ python tw.py record my-style.recipe.json --score style_match=0.82 --score "note=best at 300" --pick step_300 --files output/my-style/my-style.safetensors
+{
+ "ok": true,
+ "recipe": "my-style.recipe.json",
+ "still_missing": [],
+ "warn": []
+}
+exit 0
+
+=== rerun
+$ python tw.py rerun my-style.recipe.json my-style-r2
+{
+ "ok": true,
+ "recipe": "my-style-r2.recipe.json",
+ "fail": [],
+ "warn": [],
+ "note": "same seed, config and dataset hashes; compare with tw.py diff after the run"
+}
+exit 0
+
+=== run-r2
+$ python tw.py run my-style-r2.recipe.json -- python train.py output/my-style-r2/my-style-r2.safetensors 42
+{
+ "ok": true,
+ "run": {
+  "started": "2026-12-22T11:52:05",
+  "cmd": [
+   "python",
+   "train.py",
+   "output/my-style-r2/my-style-r2.safetensors",
+   "42"
+  ],
+  "steps": 1000,
+  "log": "my-style-r2.recipe.log",
+  "ended": "2026-12-22T11:52:05",
+  "exit": 0
+ },
+ "warn": []
+}
+exit 0
+
+=== diff-weights
+$ python tw.py diff my-style.recipe.json my-style-r2.recipe.json --weights
+{
+ "ok": true,
+ "same_recipe": true,
+ "recipe_differences": {},
+ "dataset_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "scores": {
+  "note": [
+   "best at 300",
+   null
+  ],
+  "style_match": [
+   0.82,
+   null
+  ]
+ },
+ "weights": {
+  "a": "output\\my-style\\my-style.safetensors",
+  "b": "output\\my-style-r2\\my-style-r2.safetensors",
+  "layers": 6,
+  "only_in_one": 0,
+  "cosine": 1.0,
+  "size_b_over_a": 1.0,
+  "furthest_layer": [
+   "lora_unet_block_1",
+   1.0
+  ]
+ }
+}
+exit 0
+
+=== rerun-r3
+$ python tw.py rerun my-style.recipe.json my-style-r3
+{
+ "ok": true,
+ "recipe": "my-style-r3.recipe.json",
+ "fail": [],
+ "warn": [],
+ "note": "same seed, config and dataset hashes; compare with tw.py diff after the run"
+}
+exit 0
+
+=== run-r3
+$ python tw.py run my-style-r3.recipe.json -- python train.py output/my-style-r3/my-style-r3.safetensors 7
+{
+ "ok": true,
+ "run": {
+  "started": "2026-12-22T11:52:06",
+  "cmd": [
+   "python",
+   "train.py",
+   "output/my-style-r3/my-style-r3.safetensors",
+   "7"
+  ],
+  "steps": 1000,
+  "log": "my-style-r3.recipe.log",
+  "ended": "2026-12-22T11:52:06",
+  "exit": 0
+ },
+ "warn": []
+}
+exit 0
+
+=== diff-weights-seed
+$ python tw.py diff my-style.recipe.json my-style-r3.recipe.json --weights
+{
+ "ok": true,
+ "same_recipe": true,
+ "recipe_differences": {},
+ "dataset_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "scores": {
+  "note": [
+   "best at 300",
+   null
+  ],
+  "style_match": [
+   0.82,
+   null
+  ]
+ },
+ "weights": {
+  "a": "output\\my-style\\my-style.safetensors",
+  "b": "output\\my-style-r3\\my-style-r3.safetensors",
+  "layers": 6,
+  "only_in_one": 0,
+  "cosine": -0.00207,
+  "size_b_over_a": 1.0,
+  "furthest_layer": [
+   "lora_unet_block_3",
+   -0.005492
+  ]
+ },
+ "warn": [
+  "the recipes agree and the weights do not: another trainer commit, a config edited by hand, or a seed the trainer never read"
+ ]
+}
+exit 0
+
+=== diff
+$ python tw.py diff my-style.recipe.json my-style-r2.recipe.json
+{
+ "ok": true,
+ "same_recipe": false,
+ "recipe_differences": {
+  "config.lr": [
+   0.0001,
+   5e-05
+  ]
+ },
+ "dataset_changes": {
+  "added": [],
+  "removed": [],
+  "changed": []
+ },
+ "scores": {
+  "note": [
+   "best at 300",
+   null
+  ],
+  "style_match": [
+   0.82,
+   null
+  ]
+ }
+}
+exit 0
+
+=== compare
+$ python tw.py compare --paired step200.jsonl step600.jsonl
+{
+ "ok": true,
+ "items": 300,
+ "acc_a": 0.7,
+ "acc_b": 0.67,
+ "only_a_right": 15,
+ "only_b_right": 6,
+ "p": 0.078354,
+ "threshold": 0.05,
+ "verdict": "not distinguishable",
+ "warn": []
+}
+exit 0
+
+=== slices
+$ python tw.py slices sheet.jsonl
+{
+ "ok": false,
+ "items": 120,
+ "overall": 0.8333,
+ "z": 1.96,
+ "slices": {
+  "light=day": {
+   "n": 90,
+   "rate": 1.0,
+   "ci": [
+    0.9591,
+    1.0
+   ]
+  },
+  "light=night": {
+   "n": 30,
+   "rate": 0.3333,
+   "ci": [
+    0.1923,
+    0.5122
+   ],
+   "flag": "WEAK"
+  },
+  "view=front": {
+   "n": 115,
+   "rate": 0.8348,
+   "ci": [
+    0.7563,
+    0.8916
+   ]
+  },
+  "view=side": {
+   "n": 5,
+   "rate": 0.8,
+   "ci": [
+    0.3755,
+    0.9638
+   ],
+   "flag": "too few"
+  }
+ },
+ "weak": [
+  "light=night"
+ ]
+}
+exit 1
+
+=== shrink
+$ python tw.py shrink output/my-style/my-style.safetensors --rank 1,4,8 --out small
+{
+ "ok": true,
+ "source": "output\\my-style\\my-style.safetensors",
+ "source_bytes": 272088,
+ "modules": 6,
+ "source_rank": 16,
+ "dtype": "bf16",
+ "ranks": [
+  {
+   "rank": 1,
+   "file": "small\\my-style.r1.bf16.safetensors",
+   "bytes": 10196,
+   "energy_kept": 0.6975,
+   "rel_error": 0.550004
+  },
+  {
+   "rank": 4,
+   "file": "small\\my-style.r4.bf16.safetensors",
+   "bytes": 35572,
+   "energy_kept": 0.991627,
+   "rel_error": 0.091536
+  },
+  {
+   "rank": 8,
+   "file": "small\\my-style.r8.bf16.safetensors",
+   "bytes": 69364,
+   "energy_kept": 0.99993,
+   "rel_error": 0.008696
+  }
+ ],
+ "warn": [],
+ "skipped_ranks": [],
+ "next": "render the same seeds and prompts with each file and run tw.py compare; keep the smallest rank inside your quality loss"
+}
+exit 0
+
+=== record-chance
+$ python tw.py record my-style-r3.recipe.json --score eval_loss=10.9 --vocab 65536
+{
+ "ok": true,
+ "recipe": "my-style-r3.recipe.json",
+ "still_missing": [
+  "picked"
+ ],
+ "warn": [
+  "LOSS-AT-CHANCE: eval_loss 10.9 >= 0.9 x ln(65536) = 9.98; nothing learned, or labels or template broken"
+ ]
+}
+exit 0
+
+=== leak
+$ python tw.py leak --root repo
+{
+ "ok": false,
+ "files": 2,
+ "terms_from": "<tmp>\\home\\leak-terms.txt",
+ "hits": [
+  {
+   "file": "lora.safetensors",
+   "why": "media or weights file"
+  },
+  {
+   "file": "README.md",
+   "why": "sidecar term #1"
+  }
+ ]
+}
+exit 2
+
+=== leak-noterms
+$ python tw.py leak --root repo
+{
+ "ok": false,
+ "fail": [
+  "no leak-terms.txt in TRAINWRIGHT_HOME: the scan would prove nothing"
+ ]
+}
+exit 2
+
+=== leak-allow
+$ python tw.py leak --root repo --allow-no-terms
+{
+ "ok": false,
+ "files": 2,
+ "terms_from": null,
+ "hits": [
+  {
+   "file": "lora.safetensors",
+   "why": "media or weights file"
+  }
+ ]
+}
+exit 2
+
+=== run-nohost
+$ python tw.py run my-style-smoke.recipe.json my-style.ai-toolkit.yaml --dry
+{
+ "ok": false,
+ "fail": [
+  "no install for trainer 'ai-toolkit' in <tmp>\\home\\hosts.json (trainers.ai-toolkit.python and .entry)"
+ ],
+ "warn": [],
+ "dry": true,
+ "would_run": []
+}
+exit 2
+
