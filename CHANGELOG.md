@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 (2026-12-22)
+
+- `tw.py --help` says what each of its 12 commands does. Before, it only listed their names.
+
 ## 0.6.0 (2026-12-22)
 
 If you trained with ai-toolkit through an earlier version: those runs had no fixed seed. Write the config again with 0.6.0 before you rely on a rerun.
