@@ -46,6 +46,6 @@ Start from `conf/voxcpm_v2/voxcpm_finetune_lora.yaml` and copy the recipe into i
 ## Pitfalls
 
 - The script goes on from `<save_path>/latest` without asking. A new run needs a new folder.
-- Too long is worse than too short. The guide stops after 1-3 epochs, in an example with 1,000 clips and 62 steps an epoch. With a few dozen clips that is fewer steps than the 100 the YAML warms up for, so there save every 50 steps and take the last checkpoint that still says what the text says: ignoring the text is the first sign of overfitting.
+- Too long is worse than too short. The guide stops after 1-3 epochs, in an example with 1,000 clips and 62 steps an epoch. With a few dozen clips that is fewer steps than the 100 the YAML warms up for, so there save every 50 steps and take the last checkpoint that still says what the text says: an overfitted voice most often ignores the text.
 - A voice designed from a prompt is not a stable identity: render one clean reference clip and clone or train from that frozen clip.
 - Judge checkpoints by ear, blind, against the zero-shot clone ([eval](eval.md)).

@@ -10,20 +10,18 @@ Put the picked checkpoint where it will be used, with its recipe beside it.
 - Record the shipped file name in the recipe: `tw.py record <recipe> --pick <step> --files <path>`.
 - **Shrink before shipping.** `tw.py shrink <lora> --rank 1,4,16 [--dtype bf16] [--out DIR]` truncates each module's update (B @ A x alpha/r) by SVD and writes one file per rank (kohya `lora_down/up` with alpha, or PEFT `lora_A/B`). It reports bytes, energy kept and relative error per rank; then render the same seeds and prompts with each and `tw.py compare`, and keep the smallest rank inside your quality loss. Turbo LoRAs of about 1.2 GB fp32 have been reported to hold their effect at rank 1 (9 MB) and rank 4 (19 MB bf16), with fine text the first thing to degrade. Synthetic test: rank-16 LoRA, 272 KB fp32, to 10 KB at rank 1 and 36 KB at rank 4 bf16, rel. error 0.09 at rank 4. <!-- harvestwright: rd-moss-lora-shrink https://www.reddit.com/comments/1yhjkg3/ tier - 2026-12-12 -->
 
-## LLMs to GGUF and Ollama (unverified until a first run)
+## LLMs to GGUF and Ollama
+
+Checked on 2026-12-22 against the source of llama.cpp (1e7cca6) and Ollama 0.40.25. No fine-tune has gone the whole way here yet.
 
 1. Merge the adapter into a 16-bit base: Unsloth `model.save_pretrained_merged(dir, tokenizer, save_method="merged_16bit")`, or PEFT `merge_and_unload()` on a bf16 load.
 2. Convert: `python llama.cpp/convert_hf_to_gguf.py <merged-dir> --outfile <name>-f16.gguf --outtype f16`.
-3. Quantize: `llama-quantize <name>-f16.gguf <name>-Q4_K_M.gguf Q4_K_M` (Q5_K_M or Q8_0 for more quality).
-4. Modelfile:
-   ```
-   FROM ./<name>-Q4_K_M.gguf
-   TEMPLATE """<the base's chat template>"""
-   PARAMETER temperature 0.7
-   ```
-   Or keep the base and ship only the adapter: convert with `convert_lora_to_gguf.py`, then `FROM <base>` plus `ADAPTER ./<adapter>.gguf`.
+3. Quantize: `llama-quantize <name>-f16.gguf <name>-Q4_K_M.gguf Q4_K_M`. Few bits can round a small LoRA away; Q8_0 keeps it best.
+4. Modelfile, two lines: `FROM ./<name>-Q4_K_M.gguf` and `PARAMETER temperature 0.7`. Leave `TEMPLATE` out: Ollama then takes the chat template stored in the GGUF, while `TEMPLATE` wants Go syntax and does not understand the base's Jinja template.
 5. `ollama create <name> -f Modelfile`, then `ollama run <name>` on two held-out prompts.
 6. Unsloth can do steps 1-3 in one call (`save_pretrained_gguf`); check the output with step 5 anyway.
+
+**An adapter alone no longer works in Ollama.** Since 0.34.1 (2026-09-14) `ADAPTER` in a Modelfile ends with "LoRA adapters are no longer supported", and `ollama create` neither converts nor quantizes to GGUF. Merge as above, or keep base and adapter apart in llama.cpp: `python llama.cpp/convert_lora_to_gguf.py <adapter-dir> --base <base-dir> --outfile <adapter>.gguf`, then `llama-cli -m <base>.gguf --lora <adapter>.gguf`.
 
 On Windows, call Ollama at `127.0.0.1`, not `localhost`: `localhost` may resolve to IPv6 first while Ollama listens on IPv4.
 
@@ -35,4 +33,4 @@ Ship the checkpoint plus one rendered reference clip and the recipe into the voi
 
 ## Licence label
 
-Copy the recipe's licence verdict into the shipped folder's name or notes when it is non-commercial, so it never lands in a sellable project by accident.
+Put the licence into the shipped folder's name or notes when it is non-commercial or has conditions ([licences](licences.md)), so the file never lands in a sellable project by accident. Krea 2, LTX-2.x and Qwen-Image 2.x also ask for a name, a notice or a licence copy beside the weights.

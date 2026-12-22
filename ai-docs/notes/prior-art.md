@@ -1,6 +1,6 @@
 # trainwright prior art and overlap (2026-11-19)
 
-Research for the planned trainwright plugin: repeatable local training (datasets, image/video LoRAs, voice and small-LLM fine-tunes, eval vs base, quantize, deploy) with each run kept as a rerunnable recipe record. Hardware: RTX 5060 Ti 16 GB (Windows), LAN Mac for inference.
+Research for the planned trainwright plugin: repeatable local training (datasets, image/video LoRAs, voice and small-LLM fine-tunes, eval vs base, quantize, deploy) with each run kept as a rerunnable recipe record. Target hardware: one NVIDIA card with 16 GB. A dated note: what holds today is in the reference pages.
 Marks: [web] = checked by search this session; [k] = from model knowledge (cutoff mid-2026), verify before relying on it.
 
 ## 1. Existing agent skills, plugins and MCP servers
@@ -35,7 +35,7 @@ Blackwell (sm_120) on Windows [k]: needs CUDA 12.8+ and PyTorch 2.7+ cu128 wheel
 | TRL | SFT/DPO/GRPO library (what HF skill uses) | 7-8B with PEFT + 4-bit |
 | VoxCPM fine-tune [web] | `scripts/train_voxcpm_finetune.py` + YAML, JSONL manifest, `voxcpm validate` (2.0.3) | official estimates at batch 16: VoxCPM1.5 (750M) LoRA ~12 GB fits; VoxCPM2 (2B) LoRA ~20 GB, needs smaller batch / grad accumulation to fit 16 GB |
 | llama.cpp `convert_hf_to_gguf.py` + `llama-quantize` | GGUF Q4_K_M/Q5_K_M/Q8_0, LoRA to GGUF adapter | CPU/RAM bound, fine |
-| Ollama Modelfile `FROM ./x.gguf` / `ADAPTER` + `ollama create` | deploy to Mac/PC Ollama | fine |
+| Ollama Modelfile `FROM ./x.gguf` / `ADAPTER` + `ollama create` | deploy to a local Ollama | fine (`ADAPTER` was dropped in Ollama 0.34.1, see references/ship.md) |
 | AWQ (AutoAWQ archived 2025; llm-compressor successor) | GPU quant for vLLM | 7-8B fits; low value for Ollama-based setup, GGUF is the main path |
 | lm-evaluation-harness (EleutherAI) | eval base vs fine-tune on tasks | fine with HF or GGUF/llama.cpp backends |
 
@@ -44,7 +44,7 @@ VoxCPM sources: https://voxcpm.readthedocs.io/en/latest/finetuning/finetune.html
 ## 4. Neighbour ownership (installed SKILL.md descriptions)
 
 - brandwright 0.1.6: brandwright-capture builds a brand-site LoRA dataset (crawl, mask PII, tile, caption); brandwright-train trains brand and residual sub-site LoRAs with ai-toolkit (Z-Image, Qwen-Image-2512, FLUX.2 klein 4B), base choice by licence and 16 GB, Blackwell fixes; mockup generates through ComfyUI. Owns brand LoRAs end to end.
-- comfyui-gen (~/.claude/skills): generation of images/video/music on the two ComfyUI hosts, using LoRAs, dataset captions via image_extras.py, Krea 2 licence rule; notes a PC GPU busy with training is not free. Owns inference, not training.
+- comfyui-gen: generation of images, video and music with ComfyUI, using LoRAs; dataset captions. Owns inference, not training.
 - voicewright 0.1.9: voice design, candidates, voice bible, lines, cast drift checks; VoxCPM2/VoxMel cloning. Owns voices as zero-shot clones; no fine-tuning.
 - labwright 0.3.0: read-only server pool (up/idle/busy, model locations, download placement, disk floor). Owns where jobs and files go.
 - local-delegate: offloads mechanical text to Ollama. Owns using local LLMs, not making them.

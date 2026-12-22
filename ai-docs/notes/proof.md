@@ -27,5 +27,20 @@ Tune (C-20261119-2): consent line now says never refuse flat; a dead subject's e
 - Verdict: **KEEP**. ~2.5k tokens per firing buys two rules the bare model gets wrong and a consent route it refuses.
 
 ## Notes
-- The user-level askwright hook leaked into one `claude -p` answer (A4 r2 mentioned stale answer sets); harmless to grading but runs from a temp dir still load user hooks.
+- Runs from a temp folder still load the hooks of the user's own setup; one answer mentioned one. Harmless to the grading.
 - tokenwright's remaining finding: description 701 chars (aim 300-600, ~44 tokens). Left: further cuts would drop decoy boundaries that scored 10/10.
+
+## Training proof, corrected 2026-12-22
+
+The rerun of 2026-11-19 (SD 1.5, ai-toolkit, 200 steps, "seed 42") was reported with a weight cosine of 0.96 and read as "the same run with some drift". Both halves were wrong. `tw.py config` wrote the seed as `train.seed`, a key ai-toolkit does not read, so both runs drew their own noise; the losses differ from the first step (0.0134 and 0.0158). And the cosine was taken over the whole file, where 192 alpha values of 16 outweigh the weights. Without them it is -0.002, and the updates the two LoRAs add to the model agree at 0.11.
+
+Repeated on 2026-12-22 with `training_seed`, the key the trainer reads, same data and settings:
+
+| pair | steps | cosine of the updates | losses |
+|---|---|---|---|
+| `training_seed: 42` twice | 20 | 0.9997 | largest gap at any step 0.2 % |
+| `training_seed: 42` twice | 200 | 0.9997 | largest gap at any step 0.6 %, median 0.07 % |
+| old key twice | 20 | 0.009 | differ from step 1, median gap 51 % |
+| the runs of 2026-11-19 | 200 | 0.11 | differ from step 1, median gap 49 % |
+
+`tw.py diff <a> <b> --weights` computes the third column.
