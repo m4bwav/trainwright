@@ -30,6 +30,15 @@ Testing: `lm-evaluation-harness` releases; LoRA checkpoint selection methods; sp
 
 ## Findings log
 
+### R-20261222-1 · 2026-12-22 · Practice: a LoRA's frozen blocks streamed from RAM, one way only, next block preloaded
+- Track: practice
+- harvestwright: sion971-ace-step-studio https://github.com/ACE-Music/ACE-Step-1.5/discussions/1371 tier - 2026-12-22
+- Summary: an ACE-Step fork trains a 4B music DiT LoRA on an 8 GB card by keeping frozen blocks in pinned RAM and copying each to the card before it runs. Its author's figures for the 2B model: 5.4 GiB and 22 s an epoch whole, 1.13 GiB and 35.6 s streamed, 1.25 GiB and 23.7 s with the next block preloaded on a side stream; the 4B model 2.07 GiB and about 60 s. On a slow 2 GB card preloading gained almost nothing, because the compute was the limit.
+- The trainers mapped here have the same mode: `--block_swap_h2d_only` in musubi-tuner (f8a1b03) and sd-scripts (88ff6b5), `layer_offloading` in ai-toolkit (5686b55). musubi's docs give about 14 s against 11 s a sample for Qwen-Image LoRA with 40 blocks swapped. image.md and video.md named only `--blocks_to_swap`.
+- Measured here on a synthetic stack (16 frozen bf16 blocks of width 1536, 864 MiB, a rank 16 adapter on each, random data; median of 4 steps, two runs at 512 and 4,096 tokens): whole, streamed, preloaded = 150, 222, 276 and 130, 225, 170 ms at 512; 404, 520, 451 at 2,048; 1115, 1306, 1130 and 1091, 1338, 1140 at 4,096. Peak at 4,096: 1334, 506 and 560 MiB. Final losses agreed to within 0.001. The 512-token runs are noisy. No real trainer was run.
+- Sources: https://github.com/Sion971/ace-step-studio (c7d680b, MIT), https://github.com/kohya-ss/musubi-tuner/blob/main/docs/block_swap.md, https://github.com/kohya-ss/sd-scripts/blob/main/docs/block_swap.md, https://github.com/ostris/ai-toolkit
+- Magnitude: minor
+
 ### R-20261221-2 · 2026-12-21 · Practice: edit-LoRA pairs that do not teach a move (registered pairs, forward and reverse, every checkpoint scored on held-out pairs)
 - Track: practice
 - harvestwright: ausboss-hf https://huggingface.co/ausboss tier - 2026-12-21

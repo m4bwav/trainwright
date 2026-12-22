@@ -29,7 +29,7 @@ Before training, check whether a downloaded LoRA already does it; most video wor
 | save_every | `--save_every_n_steps` |
 | seed | `--seed` |
 | quant fp8 | `--fp8_base` on a bf16 or plain fp8_e4m3fn checkpoint; ComfyUI's `*_fp8_scaled` files do not load in musubi (L-019) |
-| low_vram | `--blocks_to_swap 20-36`, `--gradient_checkpointing` |
+| low_vram | `--blocks_to_swap 20-36 --block_swap_h2d_only`, `--gradient_checkpointing` ([hardware.md](hardware.md)) |
 | frames / resolution | dataset toml: `target_frames`, `resolution` |
 | base / dataset | `--dit`, `--vae`, `--t5` paths / `--dataset_config` toml |
 
