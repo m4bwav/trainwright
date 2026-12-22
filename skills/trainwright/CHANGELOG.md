@@ -14,7 +14,7 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - because: R-20261222-2, R-20261222-4, R-20261222-5, R-20261222-6, R-20261222-7, R-20261222-8, R-20261222-9
 - files: SKILL.md, references/licences.md (new), references/image.md, video.md, voice.md, llm.md, eval.md, ship.md, hardware.md
 - Tables say which base fits 16 GB by measurement and which only by the maker's figure. The route into Ollama no longer ends in `ADAPTER`, which fails since 0.34.1. The recipe-to-flag tables name the scripts and modules of sd-scripts and musubi-tuner, the voice page says what VoxCPM ignores, the text page where trainers cut long examples. Two new rules in SKILL.md: settings live in the recipe, and every trainer proves once that a rerun repeats.
-- verified: every flag, key and script name looked up in the trainers' source; every address opened; no model run
+- verified: every flag, key and script name looked up in the trainers' source; every address opened, except three Reddit threads and one page of skillsmp.com that refuse automated reading; every command of the README and SKILL.md run in an empty folder; no model run
 
 ### C-20261222-2 · 2026-12-22 · the script writes what ai-toolkit reads, keeps the record itself, and compares runs
 - because: R-20261222-2, R-20261222-3, R-20261222-6, R-20261222-10, L-022, L-023, L-024, L-025

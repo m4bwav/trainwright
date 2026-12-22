@@ -17,7 +17,7 @@ Before training, check whether a published LoRA already does it; most video work
 
 - Start with **images only** (`frames: 1`), a character or style learned from stills. Then add short clips: 17-33 frames (4n+1) at 480p or lower.
 - Rank 16-32, lr 1e-4 to 2e-4, batch 1, `save_every: 100`, 500-2,000 steps, a fixed seed.
-- Wan 2.2 14B is two models, one for the noisy steps and one for the rest. In ai-toolkit: `"extra": {"model": {"model_kwargs": {"train_high_noise": true, "train_low_noise": true}}, "train": {"switch_boundary_every": 10}}`. In musubi-tuner: `--dit` takes the low-noise file, `--dit_high_noise` the other.
+- Wan 2.2 14B is two models, one for the noisy steps and one for the rest. In ai-toolkit (`tw.py config <recipe> --trainer ai-toolkit`, since a video recipe goes to musubi-tuner otherwise): `"extra": {"model": {"model_kwargs": {"train_high_noise": true, "train_low_noise": true}}, "train": {"switch_boundary_every": 10}}`. In musubi-tuner: `--dit` takes the low-noise file, `--dit_high_noise` the other.
 
 ## musubi-tuner, step by step
 
