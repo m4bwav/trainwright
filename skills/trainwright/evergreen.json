@@ -13,39 +13,63 @@
   "source": null,
   "topic": "Local LoRA, voice and LLM fine-tuning tools and methods on a 16 GB GPU",
   "tier": "fast",
-  "interval_days": 14.0,
-  "last_checked": "2026-11-19",
-  "next_due": "2026-12-03",
+  "interval_days": 7.0,
+  "last_checked": "2026-12-22",
+  "next_due": "2026-12-29",
   "verify_at_use": false,
   "volatile_claims": [
     {
-      "claim": "ai-toolkit trains Z-Image, FLUX.2 klein, Qwen-Image and Wan 2.x LoRAs; resumes a same-name output folder",
-      "checked": "2026-11-19",
+      "claim": "ai-toolkit 0.14.4: the seed is `training_seed` at process level; a run goes on from the saves in <training_folder>/<name>; the defaults per model are those of the table AITK in tw.py (66 models of the interface)",
+      "file": "scripts/tw.py",
+      "checked": "2026-12-22",
       "recheck_days": 14
     },
     {
-      "claim": "musubi-tuner fits Wan 2.x LoRA on 16 GB with fp8 base and block swap",
-      "checked": "2026-11-19",
+      "claim": "Licences of common bases as in the table (which are open, which carry conditions, which exclude countries)",
+      "file": "references/licences.md",
+      "checked": "2026-12-22",
       "recheck_days": 14
     },
     {
-      "claim": "Unsloth 4-bit QLoRA fits 7-8B comfortably and ~14B tight on 16 GB; runs on Windows",
-      "checked": "2026-11-19",
-      "recheck_days": 14
-    },
-    {
-      "claim": "VoxCPM LoRA fine-tune: VoxCPM1.5 ~12 GB, VoxCPM2 ~20 GB at batch 16 (official estimates)",
-      "checked": "2026-11-19",
-      "recheck_days": 14
-    },
-    {
-      "claim": "Blackwell sm_120 needs torch cu128+ wheels; flash-attn unavailable on Windows, use SDPA; triton-windows",
-      "checked": "2026-11-19",
+      "claim": "Ollama takes no LoRA adapters since 0.34.1 and `ollama create` neither converts nor quantizes; GGUF comes from llama.cpp's convert_hf_to_gguf.py and llama-quantize",
+      "file": "references/ship.md",
+      "checked": "2026-12-22",
       "recheck_days": 30
     },
     {
-      "claim": "llama.cpp convert_hf_to_gguf.py + llama-quantize; Ollama Modelfile FROM/ADAPTER",
-      "checked": "2026-11-19",
+      "claim": "musubi-tuner 0.3.6 advises 12 GB for images, 24 GB for video and 64 GB of RAM; ComfyUI's fp8_scaled files do not load; block swap stops at one block less than the model has",
+      "file": "references/video.md",
+      "checked": "2026-12-22",
+      "recheck_days": 30
+    },
+    {
+      "claim": "sd-scripts 0.13.1: scripts, network modules and flags per base as in the tables; run control is experimental",
+      "file": "references/image.md",
+      "checked": "2026-12-22",
+      "recheck_days": 30
+    },
+    {
+      "claim": "Unsloth's minimum memory for 4-bit QLoRA: 8B 6 GB, 14B 8.5 GB, 27B 22 GB; LoRA training on a packed GGUF since 2026-12-07",
+      "file": "references/llm.md",
+      "checked": "2026-12-22",
+      "recheck_days": 14
+    },
+    {
+      "claim": "TRL cuts examples at 1,024 tokens and Axolotl drops rows over 512 unless told otherwise",
+      "file": "references/llm.md",
+      "checked": "2026-12-22",
+      "recheck_days": 60
+    },
+    {
+      "claim": "VoxCPM: LoRA about 12 GB for 1.5 and 20 GB for VoxCPM2 at batch 16; the script always seeds 42 and ends at num_iters",
+      "file": "references/voice.md",
+      "checked": "2026-12-22",
+      "recheck_days": 30
+    },
+    {
+      "claim": "RTX 50 cards need PyTorch for CUDA 12.8 or newer; the Windows wheels end at 2.11.0 on cu128 and 2.14.1 on cu130, 2.16.0 is on cu132 and cu134; flash-attn has no Windows wheel",
+      "file": "references/hardware.md",
+      "checked": "2026-12-22",
       "recheck_days": 30
     }
   ],
@@ -63,25 +87,30 @@
       "m": null,
       "interval_after": 14,
       "note": "created"
+    },
+    {
+      "date": "2026-12-22",
+      "m": 0.7,
+      "interval_after": 7.0,
+      "note": "0.6.0: the seed never reached ai-toolkit, now it does (0.9997 on a repeated run); licences read from their files; every page against the trainers' source. cost: searches 4 · fetches 90 · tool calls 330"
     }
   ],
   "counts": {
-    "learnings": 14,
-    "changes": 1,
-    "research": 3,
-    "tests": 1
+    "learnings": 22,
+    "changes": 15,
+    "research": 24,
+    "tests": 4
   },
   "consolidate_every": 25,
   "tests": {
-    "last_run": "2026-11-19",
-    "harness": "claude -p sonnet + --append-system-prompt-file SKILL.md",
-    "env": "windows",
-    "cases": 17,
-    "passed": 17,
+    "last_run": "2026-12-22",
+    "harness": "unittest",
+    "env": "Windows 11, Python 3.14",
+    "cases": 89,
+    "passed": 89,
     "failed": 0,
     "failing": [],
     "last_failure": null,
     "research_after_days": null
-  },
-  "version": "0.1.0"
+  }
 }

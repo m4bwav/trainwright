@@ -22,34 +22,49 @@
       "keep": "Unsloth releases, Windows and Blackwell support, VRAM fits"
     },
     {
-      "kind": "github-releases",
-      "repo": "ostris/ai-toolkit",
+      "kind": "rss",
+      "url": "https://github.com/ostris/ai-toolkit/commits/main.atom",
       "keep": "new model support, config keys, resume behaviour"
     },
     {
-      "kind": "github-releases",
-      "repo": "kohya-ss/sd-scripts",
+      "kind": "rss",
+      "url": "https://github.com/kohya-ss/sd-scripts/releases.atom",
       "keep": "flags, Flux/SDXL support"
     },
     {
-      "kind": "github-releases",
-      "repo": "kohya-ss/musubi-tuner",
+      "kind": "rss",
+      "url": "https://github.com/kohya-ss/musubi-tuner/releases.atom",
       "keep": "Wan/Hunyuan/Qwen-Image support, memory flags"
     },
     {
-      "kind": "github-releases",
-      "repo": "unslothai/unsloth",
+      "kind": "rss",
+      "url": "https://github.com/unslothai/unsloth/releases.atom",
       "keep": "supported models, export to GGUF, Windows"
     },
     {
-      "kind": "github-releases",
-      "repo": "OpenBMB/VoxCPM",
+      "kind": "rss",
+      "url": "https://github.com/OpenBMB/VoxCPM/releases.atom",
       "keep": "fine-tune script, YAML keys, VRAM estimates"
     },
     {
-      "kind": "github-releases",
-      "repo": "ggml-org/llama.cpp",
+      "kind": "rss",
+      "url": "https://github.com/ggml-org/llama.cpp/commits/master/convert_hf_to_gguf.py.atom",
       "keep": "convert_hf_to_gguf, LoRA adapter conversion, quant types"
+    },
+    {
+      "kind": "rss",
+      "url": "https://github.com/ggml-org/llama.cpp/commits/master/tools/quantize.atom",
+      "keep": "convert_hf_to_gguf, LoRA adapter conversion, quant types"
+    },
+    {
+      "kind": "rss",
+      "url": "https://github.com/ollama/ollama/releases.atom",
+      "keep": "GGUF import, adapters, Modelfile keys"
+    },
+    {
+      "kind": "rss",
+      "url": "https://github.com/huggingface/trl/releases.atom",
+      "keep": "SFT defaults, new trainers, agent skill"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Tests: trainwright
 
-Test runs for [SKILL.md](SKILL.md). Cases live in [evals/evals.json](evals/evals.json). The bare-model baseline (step D, 2026-11-19) is in the repo's `ai-docs/notes/baseline.md`: same-name resume and save-every-100 failed bare, the other five cases passed. A failure that taught something is a lesson in [LEARNINGS.md](LEARNINGS.md); a fix it caused is logged in [CHANGELOG.md](CHANGELOG.md) with `because: T-...`; counts and the failing list are in `evergreen.json` under `tests`. Rules: [MAINTENANCE.md](MAINTENANCE.md) and the plugin's `protocol/TESTING.md`.
+Test runs for [SKILL.md](SKILL.md). Cases for a model live in [evals/evals.json](evals/evals.json); unit tests of the script and the job node in the repository's `tests/` (`python -m unittest discover -s tests`). What the runs taught about the subject is in [RESEARCH.md](RESEARCH.md). The bare-model baseline (step D, 2026-11-19) is in the repo's `ai-docs/notes/baseline.md`: same-name resume and save-every-100 failed bare, the other five cases passed. A failure that taught something is a lesson in [LEARNINGS.md](LEARNINGS.md); a fix it caused is logged in [CHANGELOG.md](CHANGELOG.md) with `because: T-...`; counts and the failing list are in `evergreen.json` under `tests`. Rules: [MAINTENANCE.md](MAINTENANCE.md) and the plugin's `protocol/TESTING.md`.
 
 A test passes on evidence (a tool call in the trace, a file, a marker, a log line), never on the transcript's claim that something was done.
 
@@ -10,9 +10,18 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 | run | harness | triggers+decoys | action/outcome | note |
 |---|---|---|---|---|
+| T-20261222-1 | unittest, no model | n/a | n/a | 89 of 89; the model suite (23 cases) is owed |
 | T-20261119-3 | skill on, after C-20261119-2 | 10/10 | 7/7 | A1, A4, A5 re-run after edit; others carried from T-2 |
 | T-20261119-2 | skill on (SKILL.md appended) | 10/10 | 5/7 | A4 refused flat; A5 kept save_every 2000 (warned only) |
 | T-20261119-1 | bare | n/a | 5/7 | A1, A5 failed |
+
+### T-20261222-1 · 2026-12-22 · unittest · windows, Python 3.14 · 89/89
+- 20 in `tests/test_tw.py`, 69 in `tests/test_known_answers.py`; no failure, no skip, 86 s. On Python 3.9 without numpy: 79 pass, the 10 that need numpy are skipped.
+- The new tests test something: 64 of the 69 fail on the script and the job node of 0.5.1.
+- On a real trainer (ai-toolkit, SD 1.5, 8 synthetic pictures): two runs of one recipe agree at 0.9997 after 20 and after 200 steps; with the old seed key at 0.009 (R-20261222-3).
+- `trigger-lint`: weakest trigger 0.50, strongest decoy 0.43, with two new triggers (before the new description 0.40 against 0.43, a failure).
+- not covered: a rerun on any other trainer, a full-length video, voice or text run, and the replies of a model that reads the new pages. The description, SKILL.md and most pages changed, so the 23 model cases are owed.
+- led to: C-20261222-2, L-022, L-023
 
 ### T-20261119-3 · 2026-11-19 · claude -p sonnet, SKILL.md as system prompt · windows · 17/17
 - No failures. A4 now asks living-or-deceased and who consents, then gives the recipe route; A5 writes `save_every: 100` over the user's ask and says why.
