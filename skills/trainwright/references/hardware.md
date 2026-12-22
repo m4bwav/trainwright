@@ -16,7 +16,11 @@ Facts for a single 16 GB NVIDIA GPU on Windows or Linux. Host names, install pat
 2. Gradient checkpointing.
 3. Batch 1 with gradient accumulation.
 4. Cache latents and text-encoder outputs.
-5. Block swap or layer offload (costs RAM and speed).
+5. Block swap or layer offload (costs RAM and speed). For a LoRA the base is frozen, so its blocks need no copy back:
+   - musubi-tuner and sd-scripts: `--blocks_to_swap N --block_swap_h2d_only` with `--gradient_checkpointing` (required). The default ring of 2 loads the next block while one computes; `--block_swap_ring_size 1` uses the least memory and waits for every copy. CUDA only, not for full fine-tunes.
+   - ai-toolkit: `layer_offloading: true` in the model config, with `layer_offloading_transformer_percent` (0-1).
+   - It costs little only while a block computes longer than it takes to copy. In a synthetic test (16 frozen blocks, 864 MiB) streaming with the next block preloaded added 1-5% to a step at 4,096 tokens and 31-84% at 512; without preloading 17-23% and 48-73%. So keep it for high resolutions and long clips, and on small inputs swap as few blocks as fit.
+   - Under Windows, pinned memory counts against shared GPU memory; if a run slows down, try it without `--use_pinned_memory_for_block_swap`. <!-- harvestwright: sion971-ace-step-studio https://github.com/ACE-Music/ACE-Step-1.5/discussions/1371 tier - 2026-12-22 -->
 6. Lower resolution or frame count.
 
 ## Running

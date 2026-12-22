@@ -33,7 +33,7 @@ For a recurring character, try reference editing before a character LoRA: crops 
 | grad_accum | `--gradient_accumulation_steps` |
 | resolution | `--resolution W,H` |
 | seed | `--seed` |
-| quant fp8 | `--fp8_base` (Flux), plus `--blocks_to_swap N` when short of memory |
+| quant fp8 | `--fp8_base` (Flux), plus `--blocks_to_swap N --block_swap_h2d_only` when short of memory ([hardware.md](hardware.md)) |
 | base / dataset | `--pretrained_model_name_or_path` / `--dataset_config` toml |
 
 Always add `--gradient_checkpointing --mixed_precision bf16 --sdpa --save_model_as safetensors --output_name <run name>`.
