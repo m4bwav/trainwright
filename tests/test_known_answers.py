@@ -3,6 +3,7 @@
 Every test feeds an input whose right answer is known: what the trainers' own source reads, what a licence says,
 what a matrix of known rank must give back. Set TW_SCRIPT and TW_NODE to run the same tests on another copy.
 """
+import ast
 import hashlib
 import importlib.util
 import json
@@ -509,7 +510,7 @@ class Running(Base):
         self.stub("print('trained')\n")
         code, o = run("run", rp, cfg, "--dry", env=self.env)
         self.assertEqual((code, [w for w in o["warn"] if "config.extra" in w]), (0, []), o)
-        cfg.write_text(cfg.read_text(encoding="utf-8").replace("lr: 0.0001", "lr: 0.001"), encoding="utf-8", newline="\n")
+        cfg.write_bytes(cfg.read_bytes().replace(b"lr: 0.0001", b"lr: 0.001"))
         code, o = run("run", rp, cfg, "--dry", env=self.env)
         self.assertTrue(any("config.extra" in w for w in o["warn"]), o)
 
@@ -708,6 +709,20 @@ class Leaks(Base):
     def test_this_repository_is_clean(self):
         code, o = run("leak", "--root", ROOT, "--allow-no-terms", env={"TRAINWRIGHT_HOME": str(self.d / "none"), "HOME": str(self.d), "USERPROFILE": str(self.d)})
         self.assertEqual((code, o.get("hits")), (0, []), o)
+
+
+class OldPython(unittest.TestCase):
+    """README and SKILL.md promise Python 3.9. 0.5.1 could write no recipe there: Path.write_text(newline=) came with 3.10."""
+
+    def test_script_keeps_to_python_3_9(self):
+        newer = {"write_text": "newline", "read_text": "newline", "zip": "strict"}
+        tree = ast.parse(TW.read_text(encoding="utf-8"), feature_version=(3, 9))
+        found = []
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call):
+                name = getattr(n.func, "attr", getattr(n.func, "id", ""))
+                found += [f"line {n.lineno}: {name}({k.arg}=)" for k in n.keywords if k.arg and newer.get(name) == k.arg]
+        self.assertEqual(found, [])
 
 
 class JobNode(unittest.TestCase):

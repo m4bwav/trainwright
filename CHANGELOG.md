@@ -9,6 +9,7 @@ Fixed
 - `config` takes quantization, timestep type and scheduler from the trainer's own default for each of its 66 models instead of one fixed set, writes absolute paths, and puts the run into `<folder>/<name>`, where the check looks for older saves.
 - The licence check let bases with revenue limits, excluded countries or label duties pass as free for sale. It knows the common ones now, and a licence it does not know stops a sale until `terms_ok` says what was checked.
 - `shrink` took 40 to 80 seconds for every large layer. A LoRA with 240 of them now takes seven.
+- On Python 3.9, which the pages promise, no recipe could be written at all.
 - Damaged or empty input ends with an error in JSON instead of a traceback or a quiet pass: missing files, NaN losses, broken result rows, text files in other encodings.
 - The ComfyUI node ran every job file named in a workflow, also one that somebody had uploaded through ComfyUI's port. It refuses network paths and files in ComfyUI's own folders; `TRAINWRIGHT_JOBS` narrows it to one folder.
 

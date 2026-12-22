@@ -83,9 +83,14 @@ def load_json(p):
         raise Bad(f"{p} is not valid JSON: {e}")
 
 
+def save_text(p, text):
+    with open(p, "w", encoding="utf-8", newline="\n") as f:  # Path.write_text takes no newline before Python 3.10
+        f.write(text)
+
+
 def save_json(p, obj):
     tmp = Path(str(p) + ".tmp")  # a crash while writing must not cost the recipe
-    tmp.write_text(json.dumps(obj, indent=1) + "\n", encoding="utf-8", newline="\n")
+    save_text(tmp, json.dumps(obj, indent=1) + "\n")
     os.replace(tmp, p)
 
 
@@ -520,7 +525,7 @@ def cmd_config(a):
         raise Bad("config output would overwrite the recipe; pass --out")
     if t == "ai-toolkit":
         text, chosen = to_yaml(aitoolkit_config(r)) + "\n", settle(r)
-        outp.write_text(text, encoding="utf-8", newline="\n")
+        save_text(outp, text)
         if chosen:  # the recipe is the record, so it keeps what was chosen
             r["config"].update(chosen)
             save_json(a.recipe, r)
