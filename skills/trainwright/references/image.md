@@ -42,7 +42,7 @@ Neither reads a recipe. `tw.py config --trainer kohya` (or `musubi-tuner`) lists
 |---|---|
 | rank, alpha, lr | `--network_dim`, `--network_alpha`, `--learning_rate` |
 | steps, save_every, seed | `--max_train_steps`, `--save_every_n_steps`, `--seed` |
-| batch, resolution | `batch_size` and `resolution` in the `--dataset_config` toml; sd-scripts ignores the flags for them when it gets that file |
+| batch, resolution | `batch_size` and `resolution` in the `--dataset_config` toml. sd-scripts also has flags for them, and the value in the file wins |
 | grad_accum | `--gradient_accumulation_steps` |
 | base | `--pretrained_model_name_or_path`, for FLUX.1 also `--clip_l`, `--t5xxl`, `--ae` (musubi: `--dit`, `--vae`, `--text_encoder`) |
 | output.dir, name | `--output_dir`, `--output_name` |

@@ -1,10 +1,26 @@
 # Changelog
 
-## Unreleased
-- references/eval.md and RESEARCH R-20261216-1: score a GGUF quant by KL against the unquantized model, plus a loop check (from the QDA paper, arXiv 2611.23388).
+## 0.6.0 (2026-12-22)
+
+If you trained with ai-toolkit through an earlier version: those runs had no fixed seed. Write the config again with 0.6.0 before you rely on a rerun.
+
+Fixed
+- `tw.py config` wrote the seed under a key ai-toolkit does not read, so no two runs were alike. It now writes `training_seed`. Two runs of 200 steps from one recipe end with a weight-update cosine of 0.9997; before it was 0.11.
+- `config` takes quantization, timestep type and scheduler from the trainer's own default for each of its 66 models instead of one fixed set, writes absolute paths, and puts the run into `<folder>/<name>`, where the check looks for older saves.
+- The licence check let bases with revenue limits, excluded countries or label duties pass as free for sale. It knows the common ones now, and a licence it does not know stops a sale until `terms_ok` says what was checked.
+- `shrink` took 40 to 80 seconds for every large layer. A LoRA with 240 of them now takes seven.
+- Damaged or empty input ends with an error in JSON instead of a traceback or a quiet pass: missing files, NaN losses, broken result rows, text files in other encodings.
+- The ComfyUI node ran every job file named in a workflow, also one that somebody had uploaded through ComfyUI's port. It refuses network paths and files in ComfyUI's own folders; `TRAINWRIGHT_JOBS` narrows it to one folder.
+
+New
+- `diff --weights`: are two LoRAs the same run? Compares what they add to the model.
+- `run <recipe> -- <command>` starts any trainer behind the gates. Every run stores its command, log, exit code, config hash and trainer commit in the recipe.
+- `hash --into <recipe>` fills in the hashes; `rerun --steps N` makes a smoke copy; `config.extra` holds any other trainer setting.
+- `check` finds files that are not in the manifest and a base that changed since it was hashed. `hosts.json` can name bases you never sell with (`banned_for_sale`) or would rather avoid (`avoid_bases`); both were fixed in the code before. The default disk floor is 20 GB (was 100).
+- A page on the licences of common bases, read from the licence files. The other pages were checked against the current trainers: Ollama no longer takes LoRA adapters (since 0.34.1), so a fine-tune is merged first; block swap for LoRAs goes one way only; a GGUF quant is scored by KL against the unquantized model (arXiv 2611.23388).
 
 ## 0.5.1 (2026-12-12)
-- `tw.py shrink`: ranks above the source rank are listed under `skipped_ranks` instead of writing a file larger than the source; an empty or unreadable file gives a clean error and exit 1. Found by the harvest's independent rerun.
+- `tw.py shrink`: ranks above the source rank are listed under `skipped_ranks` instead of writing a file larger than the source; an empty or unreadable file gives a clean error and exit 1.
 
 ## 0.5.0 (2026-12-12)
 - `tw.py shrink <lora> --rank 1,4,16 [--dtype bf16]`: SVD rank reduction of a trained LoRA (kohya and PEFT key layouts), one file per rank with bytes, energy kept and relative error; needs numpy. Idea from a Reddit post on shrinking turbo LoRAs to rank 1, standard SVD truncation, no code used. `tests/lora_fixture.py` makes synthetic LoRAs.

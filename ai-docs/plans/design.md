@@ -1,16 +1,16 @@
 # trainwright design (one page)
 
-Sources: [harvest](../notes/harvest.md), [prior art](../notes/prior-art.md), continue prompt sections 5 and 6.
+Written on 2026-11-19, before 0.1.0. What the skill does today is in [SKILL.md](../../skills/trainwright/SKILL.md). Sources: [harvest](../notes/harvest.md), [prior art](../notes/prior-art.md).
 
 ## Name
 Keep **trainwright** (small ruling, 2026-11-19): no software project uses it; the one hit is a UK fitness coach. Re-check pip, npm and GitHub at release.
 
 ## What it holds (nobody else does)
-1. **The recipe record**: one JSON per run. Fields: kind (image-lora, video-lora, voice, llm), trainer and version, base model with sha256 and licence, dataset manifest (file hashes, sources, consent, licence), config, seed, steps, checkpoints kept, eval scores against the base, output path, host, wall time. Rerunnable: `tw.py rerun` rebuilds the trainer config from it.
-2. **Gates before a run**: licence pass-through (non-commercial data makes a non-commercial model; an owner's own bans come from the sidecar), consent for any real face or voice, disk floor and GPU idle through labwright, a dry run of a few steps first.
-3. **Config generators** for each trainer: ai-toolkit (Z-Image, Flux, Wan), musubi-tuner (Wan), VoxCPM LoRA, Unsloth or TRL QLoRA. Each one is proven on the real trainer before it is trusted.
-4. **Evaluation against the base**: a held-out prompt sheet rendered with the base and with each checkpoint, plus a strength-0 control, ranked by artwright-judge. Voices go to voicewright checks; LLMs to lm-eval-harness or a held-out prompt sheet. Pick by eye early: style LoRAs peak early.
-5. **Ship**: GGUF convert and quantize, then `ollama create` from a Modelfile; LoRAs copied into the ComfyUI loras folder with the record beside them.
+1. The recipe record, one JSON per run. Fields: kind (image-lora, video-lora, voice, llm), trainer and version, base model with sha256 and licence, dataset manifest (file hashes, sources, consent, licence), config, seed, steps, checkpoints kept, eval scores against the base, output path, host, wall time. Rerunnable: `tw.py rerun` rebuilds the trainer config from it.
+2. Gates before a run. They cover licence pass-through (non-commercial data makes a non-commercial model; an owner's own bans come from the sidecar), consent for any real face or voice, disk floor and GPU idle through labwright, a dry run of a few steps first.
+3. Config generators for each trainer: ai-toolkit (Z-Image, Flux, Wan), musubi-tuner (Wan), VoxCPM LoRA, Unsloth or TRL QLoRA. Each one is proven on the real trainer before it is trusted.
+4. Evaluation against the base. This takes a held-out prompt sheet rendered with the base and with each checkpoint, plus a strength-0 control, ranked by artwright-judge. Voices go to voicewright checks; LLMs to lm-eval-harness or a held-out prompt sheet. Pick by eye early: style LoRAs peak early.
+5. Shipping. GGUF convert and quantize, then `ollama create` from a Modelfile; LoRAs copied into the ComfyUI loras folder with the record beside them.
 
 ## What stays with the neighbours
 brandwright: brand LoRAs (it may call trainwright later, never the reverse). comfyui-gen: inference. voicewright: voice use and zero-shot clones. labwright: hosts, model locations, disk floor. local-delegate: using local LLMs. artwright-judge: ranking images.

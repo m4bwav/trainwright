@@ -35,7 +35,7 @@ python skills/trainwright/scripts/tw.py config my-style.recipe.json
 python skills/trainwright/scripts/tw.py run my-style.recipe.json my-style.ai-toolkit.yaml --dry
 ```
 
-Python 3.9+ ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-Python)), standard library only; trainers run as subprocesses. Real training needs an NVIDIA card and a trainer such as ai-toolkit ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-AI-Toolkit)).
+Python 3.9+ ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-Python)), standard library only, plus numpy for `shrink` and `diff --weights`; trainers run as subprocesses. Real training needs an NVIDIA card and a trainer such as ai-toolkit ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-AI-Toolkit)).
 
 ## Verbs
 

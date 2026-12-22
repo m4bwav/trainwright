@@ -1,7 +1,7 @@
 {
   "name": "trainwright",
-  "version": "0.5.1",
-  "description": "Repeatable local model training: image and video LoRAs, voice and small LLM fine-tunes as rerunnable recipe records with licence and consent gates, evals against the base model, GGUF and Ollama import. tw.py new, check, config, run, record, rerun, diff, shrink, leak.",
+  "version": "0.6.0",
+  "description": "Repeatable local model training: image and video LoRAs, voice and small LLM fine-tunes as rerunnable recipe records with licence and consent gates, evals against the base model, GGUF for Ollama. tw.py new, hash, check, config, run, rerun, record, diff, compare, slices, shrink, leak.",
   "skills": "./skills",
   "author": {"name": "m4bwav"},
   "repository": "https://github.com/m4bwav/trainwright",

@@ -1,9 +1,11 @@
 # trainwright HANDOFF
 
-0.3.0 released 2026-11-27 (TrainwrightJob ComfyUI node; video, voice, LLM smoke-proven).
+0.6.0 (2026-12-22): seed fixed, runs recorded by the script, licences page, every page read again against the trainers' source.
 
-- Proven: image LoRA via ai-toolkit (SD1.5 proof run and rerun; see ai-docs/notes/proof.md, LEARNINGS L-015).
-- Smoke-proven 2026-11-27: video (musubi Wan2.1 1.3B), voice (VoxCPM2 LoRA), LLM (Unsloth). TRL and Axolotl unproven; full runs unmeasured.
-- Evals: 17/17 with skill, 5/7 bare (TESTS.md). Worth: KEEP.
-- Next: first real runs of the other kinds once the owner approves GPU hours; wiki at /wiki.
-- Owner-specific facts live in TRAINWRIGHT_HOME, never here.
+- Proven on a real trainer: an SD 1.5 LoRA in ai-toolkit repeats from its recipe at 0.9997 (notes/proof.md). Not proven for sd-scripts, musubi-tuner, VoxCPM and Unsloth.
+- Smoke runs of 2026-11-27 (20 steps each): video in musubi-tuner (Wan 2.1 1.3B), voice (VoxCPM2 LoRA), text (Unsloth). TRL and Axolotl never run here.
+- Unit tests: `tests/test_known_answers.py` holds what the trainers' source and the licences say; `TW_SCRIPT` and `TW_NODE` run it on another copy.
+- Model evals: the last run was 0.1.0 (17/17 with the skill, 5/7 bare). The description, SKILL.md and most pages changed since, so the suite is owed (23 cases, `evals/evals.json`).
+- Wiki: describes 0.1.0 (notes/2026-11-19-github-wiki.md).
+- Next: a rerun proof for a second trainer, then a first full video or voice run.
+- Facts about one owner's machines live in `TRAINWRIGHT_HOME`, never here.
