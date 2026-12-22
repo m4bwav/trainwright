@@ -169,10 +169,21 @@ class AiToolkitConfig(Base):
                                             ("qwen_image_2", "convrot8", "convrot8", "shift"),
                                             ("krea2", "qfloat8", "qfloat8", "linear"),
                                             ("minimax_h3", "convrot8", "nvfp4", "shift"),
-                                            ("wan22_14b:t2v", "qfloat8", "qfloat8", "linear")):
+                                            ("wan22_14b:t2v", "qfloat8", "qfloat8", "linear"),
+                                            ("hidream", "qfloat8", "qfloat8", "shift")):
             p, _ = self.config(self.make(base__arch=arch))
             got = (p["model"]["qtype"], p["model"]["qtype_te"], p["train"]["timestep_type"], p["train"]["noise_scheduler"])
             self.assertEqual(got, (qtype, qtype_te, step, "flowmatch"), arch)
+
+    def test_a_variant_can_differ_from_its_family(self):
+        small, _ = self.config(self.make(base__arch="wan21:1b"))
+        large, _ = self.config(self.make(base__arch="wan21:14b"))
+        self.assertEqual((small["model"]["quantize"], small["model"]["quantize_te"], large["model"]["quantize"]), (False, True, True))
+
+    def test_a_small_learning_rate_is_still_a_number(self):
+        rp = self.make(config__lr=0.00005)
+        _, o = self.config(rp)
+        self.assertIn("lr: 5.0e-05\n", Path(o["config"]).read_text(encoding="utf-8"))  # YAML 1.1 reads 5e-05 as text
 
     def test_a_setting_in_the_recipe_wins_over_the_default(self):
         p, _ = self.config(self.make(config__quant="uint4", config__timestep_type="sigmoid", config__guidance=3.5))
@@ -333,6 +344,9 @@ class Gates(Base):
         self.hosts({"banned_for_sale": ["krea 2"], "avoid_bases": ["llama"]})
         rp = self.make(use="sellable", base__name="Krea-2-Raw", base__licence="licensed: contract 7", base__terms_ok="read")
         self.fails(rp, "banned_for_sale")
+        self.hosts({"banned_for_sale": "krea 2", "avoid_bases": ["llama"]})  # one name without the brackets
+        self.fails(rp, "banned_for_sale")
+        self.passes(self.make(name="s", use="sellable"))
         o = self.passes(self.make(base__name="Llama-9-8B"))
         self.assertTrue(any("avoid_bases" in w for w in o["warn"]), o)
 
@@ -355,6 +369,26 @@ class Gates(Base):
     def test_a_missing_arch_is_named(self):
         o = self.passes(self.make(base__arch=""))
         self.assertTrue(any("base.arch" in w for w in o["warn"]), o)
+
+    def test_an_arch_the_trainer_does_not_know_is_named(self):
+        o = self.passes(self.make(base__arch="z-image"))
+        self.assertTrue(any("z-image" in w and "write zimage" in w for w in o["warn"]), o)
+        for arch in ("zimage:turbo", "sd15", "qwen_image_edit_plus:2511"):
+            o = self.passes(self.make(base__arch=arch))
+            self.assertFalse(any("base.arch" in w for w in o["warn"]), (arch, o))
+
+    def test_a_base_replaced_after_hash_is_noticed(self):
+        rp = self.make()
+        self.assertEqual(run("hash", self.base, "--into", rp, env=self.env)[0], 0)
+        self.passes(rp)
+        time.sleep(0.02)
+        self.base.write_bytes(b"others!")  # same length, other content
+        self.fails(rp, "base", "changed")
+
+    def test_wrong_use_is_not_a_refused_gate(self):
+        for args in (("chekc", "x.json"), ("check",), ("shrink", "x.safetensors", "--dtype", "int4")):
+            code, o = run(*args, env=self.env, cwd=self.d)
+            self.assertEqual((code, "error" in o), (1, True), (args, o))
 
     def test_broken_input_gives_json_and_no_traceback(self):
         (self.d / "bad.json").write_text("{not json", encoding="utf-8")
@@ -468,6 +502,17 @@ class Running(Base):
         code, o = run("record", rp, "--score", "lr_final=1e-3", "--score", "eval_loss=-2", "--score", "note=good", env=self.env)
         self.assertEqual(self.read(rp)["eval"]["scores"], {"lr_final": 0.001, "eval_loss": -2.0, "note": "good"}, o)
 
+    def test_a_config_edited_by_hand_is_named(self):
+        rp = self.make()
+        _, o = self.config(rp)
+        cfg = Path(o["config"])
+        self.stub("print('trained')\n")
+        code, o = run("run", rp, cfg, "--dry", env=self.env)
+        self.assertEqual((code, [w for w in o["warn"] if "config.extra" in w]), (0, []), o)
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("lr: 0.0001", "lr: 0.001"), encoding="utf-8", newline="\n")
+        code, o = run("run", rp, cfg, "--dry", env=self.env)
+        self.assertTrue(any("config.extra" in w for w in o["warn"]), o)
+
     def test_diff_names_changed_files_and_not_whole_lists(self):
         a, b = self.make(name="a"), self.make(name="b")
         r = self.read(b)
@@ -506,7 +551,7 @@ class Judging(Base):
         self.assertIn("NaN", o["fail"][0])
 
 
-class Shrink(Base):
+class Weights(Base):
     def setUp(self):
         super().setUp()
         try:
@@ -517,6 +562,51 @@ class Shrink(Base):
         sys.path.insert(0, str(ROOT / "tests"))
         import lora_fixture
         self.fx, self.tw = lora_fixture, lora_fixture.tw
+
+    def pair(self, ta, tb):
+        """Two runs of one recipe that ended with these weights, in the folder the trainer writes to."""
+        rps = [self.make(name=n) for n in ("a", "b")]
+        for rp, t in zip(rps, (ta, tb)):
+            od = Path(self.read(rp)["output"]["dir"])
+            od.mkdir(parents=True, exist_ok=True)
+            self.tw.st_write(od / f"{od.name}.safetensors", t, None, "fp32")
+        return run("diff", *rps, "--weights")
+
+    def layers(self, seed, alpha=16.0):
+        rng = self.np.random.default_rng(seed)
+        t = {}
+        for i, (o, n) in enumerate(((40, 48), (24, 32))):
+            t[f"m{i}.lora_down.weight"], t[f"m{i}.lora_up.weight"] = rng.standard_normal((8, n)) * 0.02, rng.standard_normal((o, 8)) * 0.002
+            t[f"m{i}.alpha"] = self.np.asarray(alpha)
+        return t
+
+    def test_unrelated_runs_do_not_look_alike(self):
+        np, ta, tb = self.np, self.layers(1), self.layers(2)
+        flat = [np.concatenate([np.ravel(t[k]) for k in sorted(t)]) for t in (ta, tb)]
+        self.assertGreater(flat[0] @ flat[1] / np.linalg.norm(flat[0]) / np.linalg.norm(flat[1]), 0.99)  # what the constant alphas do
+        code, o = self.pair(ta, tb)
+        self.assertEqual(code, 0, o)
+        self.assertLess(abs(o["weights"]["cosine"]), 0.2, o)
+        self.assertTrue(o["same_recipe"] and "the weights do not" in o["warn"][0], o)
+
+    def test_the_cosine_of_two_updates(self):
+        np, ta = self.np, self.layers(1)
+        tb = {k: np.array(v) for k, v in ta.items()}
+        tb["m1.lora_up.weight"] = -tb["m1.lora_up.weight"]  # one of two layers learned the opposite
+        full = [np.concatenate([(t[f"m{i}.lora_up.weight"] @ t[f"m{i}.lora_down.weight"] * 2).ravel() for i in (0, 1)]) for t in (ta, tb)]
+        want = full[0] @ full[1] / np.linalg.norm(full[0]) / np.linalg.norm(full[1])
+        code, o = self.pair(ta, tb)
+        self.assertAlmostEqual(o["weights"]["cosine"], want, 4, o)
+        self.assertEqual((o["weights"]["furthest_layer"][0], round(o["weights"]["furthest_layer"][1], 4)), ("m1", -1.0), o)
+        code, o = self.pair(ta, ta)
+        self.assertEqual((o["weights"]["cosine"], o["weights"]["size_b_over_a"], o.get("warn")), (1.0, 1.0, None), o)
+
+    def test_weights_that_cannot_be_compared(self):
+        code, o = run("diff", self.make(name="a"), self.make(name="b"), "--weights")
+        self.assertEqual((code, "missing" in o["error"]), (1, True), o)
+        other = {k.replace("m", "n"): v for k, v in self.layers(1).items()}
+        code, o = self.pair(self.layers(1), other)
+        self.assertEqual((code, "different bases" in o["error"]), (1, True), o)
 
     def test_a_layer_of_a_real_model_takes_seconds(self):
         src = self.fx.make(str(self.d / "wide.safetensors"), seed=1, rank=32, modules=4, dim=3840, decay=0.7)
@@ -573,6 +663,12 @@ class Shrink(Base):
             code, o = run("shrink", p / "adapter_model.safetensors", "--rank", "4", "--out", self.d / "o")
             self.assertEqual(code, 0, o)
             self.assertEqual(o["ranks"][0].get("adapter_config"), {"r": 4, "lora_alpha": want}, rs)  # same strength as before
+
+    def test_a_rank_that_is_no_number_is_refused(self):
+        f = self.lora_with("plain.safetensors", {})
+        for bad in ("1,x", "0", ""):
+            code, o = run("shrink", f, "--rank", bad, "--out", self.d / "o")
+            self.assertEqual(code, 1, (bad, o))
 
 
 class Leaks(Base):

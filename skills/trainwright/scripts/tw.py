@@ -307,6 +307,10 @@ def gates(r, recipe_path, deep=True):
         warn.append("gated base: whoever repeats this run needs an account there and has to accept its terms first")
     if trainer == "ai-toolkit" and picture and not base.get("arch"):
         warn.append("base.arch is empty: ai-toolkit then loads the base as SD 1.5; write zimage, flux2_klein_4b, sdxl ... (references/image.md)")
+    elif trainer == "ai-toolkit" and picture and aitk_arch(r).split(":")[0] not in {k.split(":")[0] for k in AITK}:
+        near = next((k for k in AITK if squash(k) == squash(base["arch"])), "")
+        warn.append(f"base.arch '{base['arch']}' is no model name of ai-toolkit {AITK_VERSION}, which stops on a name it does not know"
+                    + (f": write {near}" if near else ""))
     # dataset
     items = ds.get("items", [])
     if not items:
@@ -409,19 +413,26 @@ def to_yaml(obj, ind=0):
     return "\n".join(lines)
 
 
-# ai-toolkit's own default per model: transformer quant, text encoder quant, timestep type (None: trained with ddpm).
+# ai-toolkit's own default for every model it lists: transformer quant, text encoder quant, timestep type (None: ddpm).
 # Source: extensions_built_in/diffusion_models/ui.tsx, version 0.14.4 of 2026-12-21, read 2026-12-22.
+AITK_VERSION = "0.14.4"
 AITK = {arch: d for archs, d in (
     ("sd1 sdxl", ("", "", None)),
     ("anima", ("", "", "weighted")),
+    ("wan21:1b lumina2 omnigen2", ("", "qfloat8", "sigmoid")),
     ("zimage flux2 flux2_klein_4b flux2_klein_9b qwen_image qwen_image_edit qwen_image_edit_plus flux_kontext ernie_image "
-     "wan21_i2v wan22_5b ltx2 ltx2.3", ("qfloat8", "qfloat8", "weighted")),
-    ("krea2 ideogram4 wan22_14b wan22_14b_i2v", ("qfloat8", "qfloat8", "linear")),
-    ("flux flex1 chroma wan21", ("qfloat8", "qfloat8", "sigmoid")),
-    ("qwen_image_2 flux3 moss_image ming_image", ("convrot8", "convrot8", "shift")),
+     "hidream_e1 wan21_i2v wan22_5b ltx2 ltx2.3", ("qfloat8", "qfloat8", "weighted")),
+    ("krea2 ideogram4 wan22_14b wan22_14b_i2v nucleus_image zimage_l2p prx_pixel mageflow mageflow_edit boogu_image boogu_image_edit",
+     ("qfloat8", "qfloat8", "linear")),
+    ("flux flex1 chroma zeta_chroma wan21", ("qfloat8", "qfloat8", "sigmoid")),
+    ("hidream", ("qfloat8", "qfloat8", "shift")),
+    ("hidream_o1", ("qfloat8", "", "weighted")),
+    ("ostris_mgit", ("float8", "", "sigmoid")),
+    ("qwen_image_2 flux3 moss_image ming_image p_h3_image iris3b", ("convrot8", "convrot8", "shift")),
     ("ideogram4.6", ("convrot8", "convrot8", "linear")),
-    ("ltx2.5", ("convrot8", "convrot8", "weighted")),
-    ("minimax_h3 minimax_h3_ref2va minimax_h3_image", ("convrot8", "nvfp4", "shift")),
+    ("ltx2.5 fibo2", ("convrot8", "convrot8", "weighted")),
+    ("sensenova_u16", ("convrot8", "convrot8", "sigmoid")),
+    ("minimax_h3 minimax_h3_ref2va minimax_h3_image minimax_h3_omni minimax_h3_vsa", ("convrot8", "nvfp4", "shift")),
 ) for arch in archs.split()}
 QTYPE = re.compile(r"(qfloat8\w*|float8\w*|qint[248]|int8|uint[2-8]|convrot\w+|nvfp4|orbit\w+)(\|.+)?")
 
@@ -434,7 +445,8 @@ def aitk_arch(r):
 def settle(r):
     """The settings the recipe leaves open ('auto' or missing), filled with the trainer's default for this model."""
     c = r["config"]
-    quant, quant_te, step = AITK.get((aitk_arch(r) or "sd1").split(":")[0], ("qfloat8", "qfloat8", "sigmoid"))
+    arch = aitk_arch(r) or "sd1"
+    quant, quant_te, step = AITK.get(arch) or AITK.get(arch.split(":")[0]) or ("qfloat8", "qfloat8", "sigmoid")
     if not c.get("quant", "auto"):
         quant_te = ""
     pick = {"quant": quant, "quant_te": quant_te, "noise_scheduler": "flowmatch" if step else "ddpm"}
@@ -653,6 +665,40 @@ def flat(o, pre=""):
 EVAL_SETUP = ("eval.window", "eval.stride", "eval.tokens_hash", "eval.tokenizer", "eval.decode")
 
 
+def run_weights(r):
+    """The LoRA a run ended with: the recorded output file, else the last one the trainer wrote under the run's name."""
+    kept = [f["file"] for f in r["output"].get("files") or [] if str(f.get("file", "")).endswith(".safetensors")]
+    p = Path(kept[0]) if kept else Path(r["output"].get("dir") or ".") / f"{r['name']}.safetensors"
+    if not p.is_file():
+        raise Bad(f"no LoRA of run '{r['name']}' to compare: {p} is missing")
+    return p
+
+
+def alike(pa, pb):
+    """Cosine between the updates two LoRAs add to the model, and the layer where they differ most. A cosine over all stored
+    numbers counts the alpha values too: they are the same in every run and so large that two unrelated runs score 0.96."""
+    try:
+        import numpy as np  # noqa: F401
+    except ImportError:
+        raise Bad("diff --weights needs numpy (pip install numpy)")
+    ma, mb = ({pre: factors(t, dk, uk, ak)[:2] for pre, dk, uk, ak in lora_modules(t)} for t in (st_read(pa)[0], st_read(pb)[0]))
+    both = sorted(set(ma) & set(mb))
+
+    def dot(x, y):  # sum of all products of (up @ down) entries, without building the full matrices
+        return float(((x[0].T @ y[0]) * (x[1] @ y[1].T)).sum())
+    try:
+        rows = [(k, dot(ma[k], mb[k]), dot(ma[k], ma[k]), dot(mb[k], mb[k])) for k in both]
+    except ValueError:
+        rows = []
+    ab, aa, bb = (sum(r[i] for r in rows) for i in (1, 2, 3))
+    if not aa or not bb:
+        raise Bad(f"{pa.name} and {pb.name} have no trained layer of the same shape in common: LoRAs of different bases")
+    low = min((r for r in rows if r[2] and r[3]), key=lambda r: r[1] / math.sqrt(r[2] * r[3]))
+    return {"a": str(pa), "b": str(pb), "layers": len(both), "only_in_one": len(set(ma) ^ set(mb)),
+            "cosine": round(ab / math.sqrt(aa * bb), 6), "size_b_over_a": round(math.sqrt(bb / aa), 4),
+            "furthest_layer": [low[0], round(low[1] / math.sqrt(low[2] * low[3]), 6)]}
+
+
 def cmd_diff(a):
     ra, rb = load_json(a.a), load_json(a.b)
     x, y = flat(ra), flat(rb)
@@ -666,8 +712,14 @@ def cmd_diff(a):
     files = {"added": sorted(set(fb) - set(fa)), "removed": sorted(set(fa) - set(fb)), "changed": sorted(f for f in fa if f in fb and fa[f] != fb[f])}
     skip = re.compile(r"^(name|runs|output|rerun_of|dataset\.items|base\.stamp|eval\.scores|eval\.picked|eval\.slices)")
     d = {k: [x.get(k), y.get(k)] for k in sorted(set(x) | set(y)) if not skip.match(k) and x.get(k) != y.get(k)}
-    out({"ok": True, "same_recipe": not d and not any(files.values()), "recipe_differences": d, "dataset_changes": files,
-         "scores": {k: [sx.get(k), sy.get(k)] for k in sorted(set(sx) | set(sy))}})
+    same = not d and not any(files.values())
+    res = {"ok": True, "same_recipe": same, "recipe_differences": d, "dataset_changes": files,
+           "scores": {k: [sx.get(k), sy.get(k)] for k in sorted(set(sx) | set(sy))}}
+    if a.weights:
+        res["weights"] = alike(run_weights(ra), run_weights(rb))
+        if same and res["weights"]["cosine"] < 0.5:
+            res["warn"] = ["the recipes agree and the weights do not: another trainer commit, a config edited by hand, or a seed the trainer never read"]
+    out(res)
 
 
 # ---------- compare ----------
@@ -1063,7 +1115,7 @@ def main(argv=None):
     p = sp.add_parser("run"); p.add_argument("recipe"); p.add_argument("config", nargs="?"); p.add_argument("--dry", action="store_true"); p.add_argument("--steps", type=int, help=argparse.SUPPRESS); p.set_defaults(f=cmd_run, command=command)
     p = sp.add_parser("record"); p.add_argument("recipe"); p.add_argument("--score", action="append"); p.add_argument("--pick"); p.add_argument("--files", nargs="*"); p.add_argument("--vocab", type=int); p.set_defaults(f=cmd_record)
     p = sp.add_parser("rerun"); p.add_argument("recipe"); p.add_argument("name"); p.add_argument("--steps", type=int); p.set_defaults(f=cmd_rerun)
-    p = sp.add_parser("diff"); p.add_argument("a"); p.add_argument("b"); p.set_defaults(f=cmd_diff)
+    p = sp.add_parser("diff"); p.add_argument("a"); p.add_argument("b"); p.add_argument("--weights", action="store_true"); p.set_defaults(f=cmd_diff)
     p = sp.add_parser("compare"); p.add_argument("a"); p.add_argument("b"); p.add_argument("--paired", action="store_true"); p.add_argument("--pairs", type=int, default=1); p.set_defaults(f=cmd_compare)
     p = sp.add_parser("slices"); p.add_argument("results"); p.add_argument("--min-n", type=int, default=10); p.add_argument("--z", type=float, default=1.96); p.add_argument("--threshold", type=float, default=0.5); p.add_argument("--save-to"); p.set_defaults(f=cmd_slices)
     p = sp.add_parser("shrink"); p.add_argument("lora"); p.add_argument("--rank", default="1,4,16"); p.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16"); p.add_argument("--out"); p.set_defaults(f=cmd_shrink)
