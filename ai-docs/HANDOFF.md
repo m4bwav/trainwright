@@ -1,5 +1,7 @@
 # trainwright HANDOFF
 
+0.7.0 (2026-12-25): `tw.py merge` and `lora_inputs.py`, several LoRAs in one file ([ship.md](../skills/trainwright/references/ship.md)). Open there: recording inputs in an image or video pipeline, a test above 0.5B, the wiki page.
+
 0.6.0 (2026-12-22): seed fixed, runs recorded by the script, licences page, every page read again against the trainers' source.
 
 - Proven on a real trainer: an SD 1.5 LoRA in ai-toolkit repeats from its recipe at 0.9997 (notes/proof.md). Not proven for sd-scripts, musubi-tuner, VoxCPM and Unsloth.

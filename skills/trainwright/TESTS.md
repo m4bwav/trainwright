@@ -10,10 +10,19 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 | run | harness | triggers+decoys | action/outcome | note |
 |---|---|---|---|---|
+| T-20261225-1 | unittest and scored merges, no model of the skill | n/a | n/a | merge against adding up, on ten public LoRAs |
 | T-20261222-1 | unittest, no model | n/a | n/a | 89 of 89; the model suite (23 cases) is owed |
 | T-20261119-3 | skill on, after C-20261119-2 | 10/10 | 7/7 | A1, A4, A5 re-run after edit; others carried from T-2 |
 | T-20261119-2 | skill on (SKILL.md appended) | 10/10 | 5/7 | A4 refused flat; A5 kept save_every 2000 (warned only) |
 | T-20261119-1 | bare | n/a | 5/7 | A1, A5 failed |
+
+### T-20261225-1 · 2026-12-25 · merge, unittest and scored on real LoRAs · windows, Python 3.14, torch 2.13
+- Before comparing: each LoRA alone gave its card's score again (intent 0.971 against 0.964, hate 0.767 against 0.783, banking77 0.920 against 0.907, financial sentiment 0.890 against 0.867).
+- Tuning family, five LoRAs of Qwen2.5-0.5B by one author, all 26 combinations: the worst-off LoRA did better than when added up in 24, the same in 1, worse in 1 (0.97 against 1.00); against adding at 0.7 better in 22, the same in 4.
+- Held-out family, five LoRAs of Qwen2.5-0.5B-Instruct by five other authors, `--tau 100` fixed before: worst-off 0.753 added up, 0.806 at 0.7, 0.856 merged; each of the five at least as good as added up. Three of them are scored by agreement with the LoRA alone over 24 greedy tokens, for want of labels.
+- The series that replaced the eigendecomposition gives the same weights to 6e-6; 96 layers of five LoRAs take 35 s on a busy 24-thread machine.
+- not covered: image and video LoRAs, models above 0.5B, a model reading the new page.
+- led to: C-20261225-1
 
 ### T-20261222-1 · 2026-12-22 · unittest · windows, Python 3.14 · 89/89
 - 20 in `tests/test_tw.py`, 69 in `tests/test_known_answers.py`; no failure, no skip, 86 s. On Python 3.9 without numpy: 79 pass, the 10 that need numpy are skipped.

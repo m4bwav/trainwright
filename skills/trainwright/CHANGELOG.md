@@ -4,6 +4,12 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261225-1 · 2026-12-25 · merge: several LoRAs in one file without one wiping out the other (0.7.0)
+- because: R-20261225-1; the skill had no word on using two LoRAs at once, and adding them up can wipe one of them out
+- files: scripts/tw.py (merge), scripts/lora_inputs.py (new), SKILL.md (verbs, The loop), references/ship.md (LoRAs), README.md, tests/test_tw.py
+- `merge` fits each layer on recorded inputs with a finite-time flow that starts at the plain sum; `--sum` writes the plain sum. `lora_inputs.py` records the inputs from 32 prompts.
+- verified: T-20261225-1
+
 ### C-20261222-5 · 2026-12-22 · the help explains every command (0.6.1)
 - because: an agent that starts with `tw.py --help` saw 12 names and had to guess, or read the whole skill.
 - files: skills/trainwright/scripts/tw.py, tests/test_help.py (new), version fields

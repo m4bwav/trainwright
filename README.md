@@ -35,7 +35,7 @@ python skills/trainwright/scripts/tw.py config my-style.recipe.json
 python skills/trainwright/scripts/tw.py run my-style.recipe.json my-style.ai-toolkit.yaml --dry
 ```
 
-Python 3.9+ ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-Python)), standard library only, plus numpy for `shrink` and `diff --weights`; trainers run as subprocesses. Real training needs an NVIDIA card and a trainer such as ai-toolkit ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-AI-Toolkit)).
+Python 3.9+ ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-Python)), standard library only, plus numpy for `shrink`, `merge` and `diff --weights`; trainers run as subprocesses. Real training needs an NVIDIA card and a trainer such as ai-toolkit ([how to install](https://github.com/m4bwav/trainwright/wiki/Install-AI-Toolkit)).
 
 ## Verbs
 
@@ -53,6 +53,7 @@ Python 3.9+ ([how to install](https://github.com/m4bwav/trainwright/wiki/Install
 | `compare --paired <a> <b>` | exact McNemar test on per-item results |
 | `slices <results.jsonl>` | pass rate per attribute value with a Wilson 95 % interval; exit 1 on a WEAK value |
 | `shrink <lora> --rank 1,4,16` | smaller LoRA files, with size and error per rank |
+| `merge <lora> <lora> --inputs <x> <x>` | several LoRAs in one file, fitted so that each keeps its own effect |
 | `leak --root <repo>` | scan public files for private terms, IPs and media |
 
 ## Privacy
