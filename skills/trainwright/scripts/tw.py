@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # harvestwright: hsl-avoddiag https://github.com/humansensinglab/AVODDiag tier - 2026-12-01
 # harvestwright: rd-moss-lora-shrink https://www.reddit.com/comments/1yhjkg3/ tier - 2026-12-12
-"""trainwright: training runs as rerunnable recipe records (standard library only; shrink needs numpy).
+"""trainwright: training runs as rerunnable recipe records (standard library only; shrink and merge need numpy).
 
-Verbs: new, hash, check, config, run, record, rerun, diff, compare, slices, shrink, leak.
+Verbs: new, hash, check, config, run, record, rerun, diff, compare, slices, shrink, merge, leak.
 Every verb prints JSON. Exit 0 ok, 2 a gate refused (reasons listed), 1 wrong use or unreadable input
 (slices also exits 1 when a value is WEAK).
 Private facts (trainer paths, disk floor, own bans, leak terms) come from TRAINWRIGHT_HOME.
@@ -1041,6 +1041,183 @@ def cmd_shrink(a):
          "next": "render the same seeds and prompts with each file and run tw.py compare; keep the smallest rank inside your quality loss"})
 
 
+# ---------- merge ----------
+# harvestwright: inclusionai-uni-merge https://github.com/inclusionAI/Uni-merge tier - 2026-12-25
+# Written from the method in arXiv 2612.38977 (a finite-time flow on measured layer inputs), not from its code.
+def lora_parts(path, warn):
+    """{layer: (up, down, down_key, up_key)} at the strength the file asks for, PEFT's adapter_config.json included."""
+    import numpy as np
+    p = Path(path)
+    f = p / "adapter_model.safetensors" if p.is_dir() else p
+    try:
+        t, _ = st_read(f)
+    except (OSError, ValueError, KeyError) as e:
+        raise Bad(f"not a readable safetensors file: {f} ({type(e).__name__})")
+    odd = sorted({k.rsplit(".", 1)[-1] for k in t if any(x in k for x in (".lora_mid", "dora_scale", "lora_magnitude", ".hada_", ".lokr_"))})
+    if odd:
+        raise Bad(f"{f.name} is not a plain LoRA ({', '.join(odd[:3])}): merge reads up and down pairs only")
+    cfg = f.parent / "adapter_config.json"
+    c = load_json(cfg) if cfg.exists() else {}
+    if c.get("rank_pattern") or c.get("alpha_pattern") or c.get("modules_to_save"):
+        raise Bad(f"{cfg}: ranks per layer or extra saved layers (rank_pattern, alpha_pattern, modules_to_save) are not handled")
+    pairs = list(lora_modules(t))
+    rest = sorted(set(t) - {k for _, *ks in pairs for k in ks})
+    if rest:
+        raise Bad(f"{f.name} also holds {len(rest)} tensors that are not LoRA pairs, e.g. {rest[0]}: merge would drop them (biases, embeddings, half a pair)")
+    res = {}
+    for pre, dk, uk, ak in pairs:
+        if t[dk].ndim != 2 or t[uk].ndim != 2:
+            raise Bad(f"{pre} is a convolution: merge handles linear layers only")
+        if not t[dk].shape[0] or t[dk].shape[0] != t[uk].shape[1]:
+            raise Bad(f"{f.name}: {pre} has rank {t[dk].shape[0]} down and {t[uk].shape[1]} up")
+        up, down, r = factors(t, dk, uk, ak)
+        if not ak and c.get("lora_alpha") is not None:
+            up = up * (c["lora_alpha"] / (math.sqrt(r) if c.get("use_rslora") else r))
+        if not (np.isfinite(up).all() and np.isfinite(down).all()):
+            raise Bad(f"{f.name}: {pre} holds NaN or infinite numbers")
+        res[pre] = (up, down, dk, uk)
+    if not res:
+        raise Bad(f"no LoRA pairs found in {f}")
+    if not c and not any(k.endswith(".alpha") for k in t):
+        warn.append(f"{f.name} has no alpha and no adapter_config.json: taken at strength 1")
+    return res, c
+
+
+def flow(parts, tau):
+    """New down matrices, one per LoRA, so that on each LoRA's own inputs the merged update answers as that LoRA did alone.
+    parts: [(up, down, X)], X = sampled layer inputs (rows x in). Starts at the plain sum and stops after tau."""
+    import numpy as np
+    xs = []
+    for _, _, x in parts:
+        x = x.astype(np.float64)
+        n = np.linalg.norm(x @ x.T if x.shape[0] < x.shape[1] else x.T @ x)
+        xs.append(x / math.sqrt(n) if n else x)
+    z = np.vstack(xs)
+    h = z.T @ z if z.shape[1] <= z.shape[0] else None
+    mul = (lambda m: m @ h) if h is not None else (lambda m: (m @ z.T) @ z)
+    v = np.random.default_rng(0).standard_normal(z.shape[1])
+    top = 0.0
+    for _ in range(200):  # largest eigenvalue of H = z'z, which sets the clock
+        v = mul(v)
+        n = float(np.linalg.norm(v))
+        if not n or abs(n - top) < 1e-7 * n:
+            break
+        v, top = v / n, n
+    if not top:
+        return [d for _, d, _ in parts], xs
+    # the step is c times f(H), f(w) = (1 - exp(-tau w / top)) / w: a Chebyshev series needs only products with z, where
+    # an eigendecomposition of a 5,000 wide layer takes half a minute
+    c = np.vstack([(d @ x.T) @ x - mul(d) for (_, d, _), x in zip(parts, xs)])
+    half, t = 0.525 * top, tau / top
+    deg = int(12 + 6 * math.sqrt(tau))
+    k = np.polynomial.chebyshev.chebinterpolate(lambda y: -np.expm1(-t * half * (y + 1 + 1e-15)) / (half * (y + 1 + 1e-15)), deg)
+    b1 = b2 = np.zeros_like(c)
+    for a in k[:0:-1]:
+        b1, b2 = 2 * (mul(b1) / half - b1) - b2 + a * c, b1
+    step = mul(b1) / half - b1 - b2 + k[0] * c
+    at = np.cumsum([0] + [d.shape[0] for _, d, _ in parts])
+    return [d + step[i:j] for (_, d, _), i, j in zip(parts, at, at[1:])], xs
+
+
+def cmd_merge(a):
+    for k in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
+        os.environ.setdefault(k, "4")  # one thread per core on a busy machine: 5 minutes and not done, against half a minute
+    try:
+        import numpy as np
+    except ImportError:
+        raise Bad("merge needs numpy (pip install numpy)")
+    if len(a.loras) < 2:
+        raise Bad("merge needs two or more LoRAs of the same base")
+    if not 0 < a.tau <= 1e5:
+        raise Bad("--tau is a number above 0 and at most 100000 (100 is the tested value)")
+    if a.inputs and a.sum:
+        raise Bad("--sum ignores measured inputs: give either --inputs or --sum")
+    if not a.sum and len(a.inputs or []) != len(a.loras):
+        raise Bad("give --inputs one file per LoRA, in the same order (scripts/lora_inputs.py writes them), or --sum for the plain sum")
+    out_f = Path(a.out)
+    if out_f.suffix != ".safetensors":
+        raise Bad("--out is a .safetensors file")
+    if out_f.exists():
+        raise Bad(f"{out_f} exists: pick a new name")
+    warn, loras, cfgs = [], [], []
+    for p in a.loras:
+        m, c = lora_parts(p, warn)
+        loras.append(m)
+        cfgs.append(c)
+    bases = sorted({c["base_model_name_or_path"] for c in cfgs if c.get("base_model_name_or_path")})
+    if len({b.lower() for b in bases}) > 1:
+        raise Bad(f"these LoRAs name different bases ({', '.join(bases)}): a merge of them means nothing")
+    xs = []
+    for p in a.inputs or []:
+        try:
+            xs.append(st_read(p)[0])
+        except (OSError, ValueError, KeyError) as e:
+            raise Bad(f"not a readable safetensors file: {p} ({type(e).__name__})")
+    layers = sorted(set().union(*loras))
+    if not set.intersection(*(set(m) for m in loras)):
+        warn.append("no layer is in all of these LoRAs: check that their layer names follow one style")
+    if xs and any(pre not in loras[i] and pre not in xs[i] for pre in layers for i in range(len(loras))):
+        warn.append("some LoRAs have no inputs for layers that only the others change, so they have no say there: capture with --all-layers")
+    peft = any(uk.endswith("lora_B.weight") for m in loras for *_, uk in m.values())
+    if peft and not all(uk.endswith("lora_B.weight") for m in loras for *_, uk in m.values()):
+        raise Bad("these LoRAs name their layers in two styles (PEFT and another): no loader reads both from one file")
+    ranks = [max(d.shape[0] for _, d, *_ in m.values()) for m in loras]
+    nt, off, off_sum, own = {}, [0.0] * len(loras), [0.0] * len(loras), [0.0] * len(loras)
+    for pre in layers:
+        who = [i for i, m in enumerate(loras) if pre in m]
+        shapes = {(loras[i][pre][0].shape[0], loras[i][pre][1].shape[1]) for i in who}
+        if len(shapes) > 1:
+            raise Bad(f"{pre} has different sizes in these LoRAs: they are not of one base")
+        ups, downs = [loras[i][pre][0] for i in who], [loras[i][pre][1] for i in who]
+        news = downs
+        if xs:
+            for i in range(len(loras)):
+                x = xs[i].get(pre)
+                if (i in who or x is not None) and (x is None or x.ndim != 2 or x.shape[1] != downs[0].shape[1] or not np.isfinite(x).all() or not x.any()):
+                    raise Bad(f"{a.inputs[i]} has no usable inputs for {pre}: capture them again with this LoRA")
+            # a LoRA without this layer still wants it left alone: it takes part with an update of nothing
+            some = [i for i in range(len(loras)) if xs[i].get(pre) is not None]
+            parts = [loras[i][pre][:2] + (xs[i][pre],) if i in who else (np.zeros((ups[0].shape[0], 1)), np.zeros((1, downs[0].shape[1])), xs[i][pre]) for i in some]
+            got, nx = flow(parts, a.tau)
+            news = [got[some.index(i)] for i in who]
+            for i, x in zip(some, nx):
+                alone = loras[i][pre][0] @ (loras[i][pre][1] @ x.T) if i in who else 0.0
+                own[i] += float(np.sum(np.square(alone)))
+                off[i] += float(np.sum(np.square(sum(u @ (d @ x.T) for u, d in zip(ups, news)) - alone)))
+                off_sum[i] += float(np.sum(np.square(sum(u @ (d @ x.T) for u, d in zip(ups, downs)) - alone)))
+        if peft:  # one rank for the whole file: PEFT builds every layer from the r in adapter_config.json
+            ups = [np.hstack([u, np.zeros((u.shape[0], ranks[i] - u.shape[1]))]) for i, u in zip(who, ups)] + [np.zeros((ups[0].shape[0], sum(r for i, r in enumerate(ranks) if i not in who)))]
+            news = [np.vstack([d, np.zeros((ranks[i] - d.shape[0], d.shape[1]))]) for i, d in zip(who, news)] + [np.zeros((sum(r for i, r in enumerate(ranks) if i not in who), downs[0].shape[1]))]
+        up, down = np.hstack(ups), np.vstack(news)
+        _, _, dk, uk = loras[who[0]][pre]
+        nt[uk], nt[dk] = up, down
+        if not peft:
+            nt[pre + ".alpha"] = np.asarray(float(down.shape[0]), dtype=np.float32)
+    top = max(float(np.abs(v).max()) for v in nt.values())
+    if not top <= (65504 if a.dtype == "fp16" else 3e38):
+        raise Bad(f"the largest merged number is {top:.3g}, too large for {a.dtype}" + (": use --dtype fp32" if a.dtype == "fp16" else ""))
+    out_f.parent.mkdir(parents=True, exist_ok=True)
+    st_write(out_f, nt, {"merged_from": json.dumps([Path(p).name for p in a.loras]), "merge_tau": "sum" if a.sum else str(a.tau)}, a.dtype)
+    rank = sum(ranks)
+    res = {"ok": True, "file": str(out_f), "bytes": out_f.stat().st_size, "layers": len(layers), "rank": rank, "how": "sum" if a.sum else f"flow, tau {a.tau:g}", "warn": warn}
+    if xs:
+        res["off_target"] = [{"lora": str(p), "plain_sum": round(math.sqrt(s / o), 4) if o else None, "merged": round(math.sqrt(m / o), 4) if o else None}
+                             for p, s, m, o in zip(a.loras, off_sum, off, own)]
+    if peft:
+        # only what describes the base: a list of layers to include or skip belongs to one LoRA and would hide the others' layers
+        c = {k: v for g in reversed(cfgs) for k, v in g.items() if k in ("base_model_name_or_path", "revision", "task_type", "fan_in_fan_out", "inference_mode")}
+        c.update({"peft_type": "LORA", "r": rank, "lora_alpha": rank, "use_rslora": False, "target_modules": sorted({n.rsplit(".", 1)[-1] for n in layers})})
+        cj = out_f.parent / "adapter_config.json"
+        if cj.exists():
+            warn.append(f"{cj} was there already and is kept: this file needs r {rank} and lora_alpha {rank}")
+        else:
+            save_json(cj, c)
+        if out_f.name != "adapter_model.safetensors":
+            warn.append("PEFT looks for the name adapter_model.safetensors")
+    res["next"] = "score the merged file on every LoRA's own held-out items beside that LoRA alone; a weaker task means fewer LoRAs per file"
+    out(res)
+
+
 # ---------- leak ----------
 def tracked_files(root):
     try:
@@ -1124,6 +1301,7 @@ def main(argv=None):
     p = sp.add_parser("compare", help="two models on the same items: McNemar's test on the per-item results"); p.add_argument("a"); p.add_argument("b"); p.add_argument("--paired", action="store_true"); p.add_argument("--pairs", type=int, default=1); p.set_defaults(f=cmd_compare)
     p = sp.add_parser("slices", help="pass rate per attribute value with 95 percent intervals; names the weak ones"); p.add_argument("results"); p.add_argument("--min-n", type=int, default=10); p.add_argument("--z", type=float, default=1.96); p.add_argument("--threshold", type=float, default=0.5); p.add_argument("--save-to"); p.set_defaults(f=cmd_slices)
     p = sp.add_parser("shrink", help="smaller copies of a LoRA by rank, with size and error of each"); p.add_argument("lora"); p.add_argument("--rank", default="1,4,16"); p.add_argument("--dtype", choices=["bf16", "fp16", "fp32"], default="bf16"); p.add_argument("--out"); p.set_defaults(f=cmd_shrink)
+    p = sp.add_parser("merge", help="several LoRAs of one base in one file, fitted on measured layer inputs"); p.add_argument("loras", nargs="+"); p.add_argument("--inputs", nargs="+"); p.add_argument("--sum", action="store_true"); p.add_argument("--tau", type=float, default=100.0); p.add_argument("--out", required=True); p.add_argument("--dtype", choices=["fp32", "fp16", "bf16"], default="fp32"); p.set_defaults(f=cmd_merge)
     p = sp.add_parser("leak", help="search the tracked files for names and paths that must stay private"); p.add_argument("--root", default="."); p.add_argument("--allow-no-terms", action="store_true"); p.set_defaults(f=cmd_leak)
     try:
         a = ap.parse_args(argv)
