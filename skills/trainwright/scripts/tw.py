@@ -1060,12 +1060,18 @@ def lora_parts(path, warn):
     c = load_json(cfg) if cfg.exists() else {}
     if c.get("rank_pattern") or c.get("alpha_pattern") or c.get("modules_to_save"):
         raise Bad(f"{cfg}: ranks per layer or extra saved layers (rank_pattern, alpha_pattern, modules_to_save) are not handled")
+    pairs = list(lora_modules(t))
+    rest = sorted(set(t) - {k for _, *ks in pairs for k in ks})
+    if rest:
+        raise Bad(f"{f.name} also holds {len(rest)} tensors that are not LoRA pairs, e.g. {rest[0]}: merge would drop them (biases, embeddings, half a pair)")
     res = {}
-    for pre, dk, uk, ak in lora_modules(t):
+    for pre, dk, uk, ak in pairs:
         if t[dk].ndim != 2 or t[uk].ndim != 2:
             raise Bad(f"{pre} is a convolution: merge handles linear layers only")
+        if not t[dk].shape[0] or t[dk].shape[0] != t[uk].shape[1]:
+            raise Bad(f"{f.name}: {pre} has rank {t[dk].shape[0]} down and {t[uk].shape[1]} up")
         up, down, r = factors(t, dk, uk, ak)
-        if not ak and c.get("lora_alpha"):
+        if not ak and c.get("lora_alpha") is not None:
             up = up * (c["lora_alpha"] / (math.sqrt(r) if c.get("use_rslora") else r))
         if not (np.isfinite(up).all() and np.isfinite(down).all()):
             raise Bad(f"{f.name}: {pre} holds NaN or infinite numbers")
@@ -1139,7 +1145,7 @@ def cmd_merge(a):
         loras.append(m)
         cfgs.append(c)
     bases = sorted({c["base_model_name_or_path"] for c in cfgs if c.get("base_model_name_or_path")})
-    if len(bases) > 1:
+    if len({b.lower() for b in bases}) > 1:
         raise Bad(f"these LoRAs name different bases ({', '.join(bases)}): a merge of them means nothing")
     xs = []
     for p in a.inputs or []:
@@ -1153,6 +1159,8 @@ def cmd_merge(a):
     if xs and any(pre not in loras[i] and pre not in xs[i] for pre in layers for i in range(len(loras))):
         warn.append("some LoRAs have no inputs for layers that only the others change, so they have no say there: capture with --all-layers")
     peft = any(uk.endswith("lora_B.weight") for m in loras for *_, uk in m.values())
+    if peft and not all(uk.endswith("lora_B.weight") for m in loras for *_, uk in m.values()):
+        raise Bad("these LoRAs name their layers in two styles (PEFT and another): no loader reads both from one file")
     ranks = [max(d.shape[0] for _, d, *_ in m.values()) for m in loras]
     nt, off, off_sum, own = {}, [0.0] * len(loras), [0.0] * len(loras), [0.0] * len(loras)
     for pre in layers:
@@ -1165,10 +1173,10 @@ def cmd_merge(a):
         if xs:
             for i in range(len(loras)):
                 x = xs[i].get(pre)
-                if i in who and (x is None or x.ndim != 2 or x.shape[1] != downs[0].shape[1] or not np.isfinite(x).all()):
+                if (i in who or x is not None) and (x is None or x.ndim != 2 or x.shape[1] != downs[0].shape[1] or not np.isfinite(x).all() or not x.any()):
                     raise Bad(f"{a.inputs[i]} has no usable inputs for {pre}: capture them again with this LoRA")
             # a LoRA without this layer still wants it left alone: it takes part with an update of nothing
-            some = [i for i in range(len(loras)) if i in who or (xs[i].get(pre) is not None and xs[i][pre].ndim == 2 and xs[i][pre].shape[1] == downs[0].shape[1])]
+            some = [i for i in range(len(loras)) if xs[i].get(pre) is not None]
             parts = [loras[i][pre][:2] + (xs[i][pre],) if i in who else (np.zeros((ups[0].shape[0], 1)), np.zeros((1, downs[0].shape[1])), xs[i][pre]) for i in some]
             got, nx = flow(parts, a.tau)
             news = [got[some.index(i)] for i in who]
@@ -1185,6 +1193,9 @@ def cmd_merge(a):
         nt[uk], nt[dk] = up, down
         if not peft:
             nt[pre + ".alpha"] = np.asarray(float(down.shape[0]), dtype=np.float32)
+    top = max(float(np.abs(v).max()) for v in nt.values())
+    if not top <= (65504 if a.dtype == "fp16" else 3e38):
+        raise Bad(f"the largest merged number is {top:.3g}, too large for {a.dtype}" + (": use --dtype fp32" if a.dtype == "fp16" else ""))
     out_f.parent.mkdir(parents=True, exist_ok=True)
     st_write(out_f, nt, {"merged_from": json.dumps([Path(p).name for p in a.loras]), "merge_tau": "sum" if a.sum else str(a.tau)}, a.dtype)
     rank = sum(ranks)
@@ -1193,7 +1204,8 @@ def cmd_merge(a):
         res["off_target"] = [{"lora": str(p), "plain_sum": round(math.sqrt(s / o), 4) if o else None, "merged": round(math.sqrt(m / o), 4) if o else None}
                              for p, s, m, o in zip(a.loras, off_sum, off, own)]
     if peft:
-        c = {k: v for k, v in cfgs[0].items() if k not in ("r", "lora_alpha", "use_rslora", "target_modules")}
+        # only what describes the base: a list of layers to include or skip belongs to one LoRA and would hide the others' layers
+        c = {k: v for g in reversed(cfgs) for k, v in g.items() if k in ("base_model_name_or_path", "revision", "task_type", "fan_in_fan_out", "inference_mode")}
         c.update({"peft_type": "LORA", "r": rank, "lora_alpha": rank, "use_rslora": False, "target_modules": sorted({n.rsplit(".", 1)[-1] for n in layers})})
         cj = out_f.parent / "adapter_config.json"
         if cj.exists():

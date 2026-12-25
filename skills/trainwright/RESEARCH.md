@@ -61,7 +61,7 @@ Newest first.
 ### R-20261225-1 · 2026-12-25 · merging LoRAs of one base: measured inputs beat every data-free rule
 - Track: practice
 - Sources: https://arxiv.org/abs/2612.38977 (CalibFlow), https://github.com/inclusionAI/Uni-merge (commit d798db0, Apache-2.0, README and method notes); own runs T-20261225-1
-- Finding: the paper merges full fine-tunes of 9B and 12B models by solving each layer on measured inputs, stopped at a finite time. It says nothing on LoRAs. Carried over to LoRAs on 0.5B models, the same idea with 32 prompts per LoRA kept 0.86 to 0.99 of the worst-off LoRA's score where adding kept 0.02 to 0.88. The data-free variant (the update's own Gram matrix in place of measured inputs) gained little: with five LoRAs an average of 0.68 kept against 0.59 for adding and 0.91 with measured inputs.
+- Finding: the paper merges full fine-tunes of 9B and 12B models by solving each layer on measured inputs, stopped at a finite time. It says nothing on LoRAs. Carried over to LoRAs on 0.5B models, the same idea with 32 prompts per LoRA kept 0.86 to 0.99 of the worst-off LoRA's score on average where adding kept 0.02 to 0.88. The data-free variant (the update's own Gram matrix in place of measured inputs) gained little: with five LoRAs an average of 0.68 kept against 0.59 for adding and 0.91 with measured inputs.
 - Stopping matters: at five LoRAs tau 10, 100 and 1000 kept 0.73, 0.80 and 0.76 of the worst-off score, the exact solution 0.69.
 - Confidence: high for small text models, unknown for image and video LoRAs.
 - Effect: `tw.py merge`, `lora_inputs.py`, ship.md.

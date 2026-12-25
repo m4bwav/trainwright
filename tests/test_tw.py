@@ -332,6 +332,34 @@ class TwTests(unittest.TestCase):
         c = Path(names[1]) / "adapter_config.json"; c.write_text(json.dumps({"r": 4, "lora_alpha": 8, "base_model_name_or_path": "other"}))
         self.assertIn("different bases", run("merge", *names, "--sum", "--out", out)[1]["error"])
 
+    def test_merge_never_writes_a_broken_file(self):
+        """Each of these once ended in ok: true with numbers lost, NaN or infinite in the file, or in a traceback."""
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy missing")
+        tw, names, xs = self.two_loras(); a = Path(names[0]); q, v = "base_model.model.a.q_proj", "base_model.model.a.v_proj"
+        t, _ = tw.st_read(a / "adapter_model.safetensors"); x, _ = tw.st_read(xs[1])
+        out = self.d / "m" / "m.safetensors"
+
+        def lora(name, cfg=None, **more):
+            d = self.d / name; d.mkdir(); u = {**t, **{k.replace("__", "."): z for k, z in more.items()}}
+            tw.st_write(d / "adapter_model.safetensors", {k: z for k, z in u.items() if z is not None}, {}, "fp32")
+            (d / "adapter_config.json").write_text(json.dumps({"r": 3, "lora_alpha": 8, "base_model_name_or_path": "B/ase", **(cfg or {})})); return str(d)
+
+        def refuse(word, *args):
+            code, o = run("merge", *args, "--out", str(out)); self.assertEqual(code, 1, (word, o)); self.assertIn(word, o["error"]); self.assertFalse(out.exists())
+        refuse("not LoRA pairs", lora("bias", **{q + ".lora_B.bias": np.ones(24, "float32")}), names[1], "--sum")
+        refuse("not LoRA pairs", lora("half", **{q + ".lora_B.weight": None}), names[1], "--sum")
+        refuse("rank 0", lora("rank0", **{q + ".lora_A.weight": np.zeros((0, 40), "float32"), q + ".lora_B.weight": np.zeros((24, 0), "float32")}), names[1], "--sum")
+        refuse("too large", lora("big", **{q + ".lora_A.weight": np.full((3, 40), 1e6, "float32")}), names[1], "--sum", "--dtype", "fp16")
+        for i, bad in enumerate((np.full((5, 40), np.nan, "float32"), np.ones((5, 7), "float32"), np.zeros((0, 40), "float32"), np.zeros((5, 40), "float32"))):
+            f = self.d / f"bad{i}.safetensors"; tw.st_write(f, {**x, v: bad}, {}, "fp32")  # v_proj is not a layer of the second LoRA
+            refuse("no usable inputs", *names, "--inputs", xs[0], str(f))
+        one = lora("one", {"layers_to_transform": [0], "exclude_modules": ["v_proj"]})
+        code, o = run("merge", one, names[1], "--sum", "--out", str(out)); self.assertEqual(code, 0, o)  # base name in another letter case
+        self.assertEqual(set(json.loads((out.parent / "adapter_config.json").read_text())), {"peft_type", "base_model_name_or_path", "r", "lora_alpha", "use_rslora", "target_modules"})
+
 
 if __name__ == "__main__":
     unittest.main()

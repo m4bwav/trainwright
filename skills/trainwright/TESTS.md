@@ -19,8 +19,11 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 ### T-20261225-1 · 2026-12-25 · merge, unittest and scored on real LoRAs · windows, Python 3.14, torch 2.13
 - Before comparing: each LoRA alone gave its card's score again (intent 0.971 against 0.964, hate 0.767 against 0.783, banking77 0.920 against 0.907, financial sentiment 0.890 against 0.867).
 - Tuning family, five LoRAs of Qwen2.5-0.5B by one author, all 26 combinations: the worst-off LoRA did better than when added up in 24, the same in 1, worse in 1 (0.97 against 1.00); against adding at 0.7 better in 22, the same in 4.
-- Held-out family, five LoRAs of Qwen2.5-0.5B-Instruct by five other authors, `--tau 100` fixed before: worst-off 0.753 added up, 0.806 at 0.7, 0.856 merged; each of the five at least as good as added up. Three of them are scored by agreement with the LoRA alone over 24 greedy tokens, for want of labels.
-- The series that replaced the eigendecomposition gives the same weights to 6e-6; 96 layers of five LoRAs take 35 s on a busy 24-thread machine.
+- Held-out family, five LoRAs of Qwen2.5-0.5B-Instruct by five other authors, `--tau 100` fixed before: worst-off 0.785 added up, 0.863 at 0.7, 0.929 merged; average 0.925, 0.952, 0.973; each of the five at least as good as added up. Three of them are scored by agreement with the LoRA alone over 24 greedy tokens, for want of labels; the base with no LoRA agrees on 0.84 to 0.88 of those, so their scale is short.
+- The same five by a second tester with own loader, decoder and scorer: worst-off 0.790 added up, 0.934 merged; average 0.926 and 0.974. On rows neither had used: 0.816 and 0.939; average 0.938 and 0.977. There one LoRA of the five did worse merged than added up (banking77, 0.891 against 0.904). Its 32 recording prompts all carried one of 77 labels; 32 prompts with 32 labels gave the same 0.891.
+- First scoring was wrong: `generate()` applied the base's own repetition penalty of 1.1 to the reference tokens, a plain argmax did not, so a LoRA did not agree with itself (0.90). Numbers above are with the penalty off.
+- 63 edge inputs by the second tester: six kinds ended in a silently wrong file or a traceback, all fixed, in test_merge_never_writes_a_broken_file.
+- The series that replaced the eigendecomposition gives the same weights to 6e-6; 96 layers of five LoRAs took 35 s on a busy 24-thread machine, 168 layers 7 minutes on a busier one.
 - not covered: image and video LoRAs, models above 0.5B, a model reading the new page.
 - led to: C-20261225-1
 

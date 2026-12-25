@@ -2,7 +2,7 @@
 
 ## 0.7.0 (2026-12-25)
 
-- New `tw.py merge`: puts several LoRAs of one base into one file. Adding them up lets them disturb each other; `merge` fits every layer on what really reaches it, so that each LoRA keeps its effect. With three classifier LoRAs on a 0.5B model the worst-off one kept 94% of its score on average, against 56% when added up. `--sum` writes the plain sum.
+- New `tw.py merge`: puts several LoRAs of one base into one file. Adding them up lets them disturb each other; `merge` fits every layer on what really reaches it, so that each LoRA keeps its effect. With three classifier LoRAs on a 0.5B model the worst-off one kept 94% of its score on average, against 56% when added up. `--sum` writes the plain sum. It refuses what it cannot carry over (biases, embeddings, half a pair) instead of dropping it.
 - New `scripts/lora_inputs.py` records those inputs from 32 prompts per LoRA. It reads text models; image and video LoRAs are not covered yet.
 
 ## 0.6.1 (2026-12-22)

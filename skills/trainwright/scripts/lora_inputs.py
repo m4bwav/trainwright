@@ -38,6 +38,8 @@ def main():
         rows = [json.loads(x)["text"] for x in Path(a.prompts).read_text(encoding="utf-8").splitlines() if x.strip()]
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise tw.Bad(f"{a.prompts}: one JSON object with \"text\" per line ({type(e).__name__})")
+    if not all(isinstance(r, str) and r.strip() for r in rows):
+        raise tw.Bad(f"{a.prompts}: every \"text\" is a string that is not empty")
     rows = rows[:a.n]
     if not rows:
         raise tw.Bad(f"{a.prompts} holds no prompts")
@@ -52,6 +54,9 @@ def main():
     lost = [p for p, n in short.items() if n not in layers]
     if lost:
         raise tw.Bad(f"{len(lost)} of {len(parts)} LoRA layers are not in this base, e.g. {lost[0]}")
+    odd = [p for p, (up, down, *_) in parts.items() if layers[short[p]].weight.shape != (up.shape[0], down.shape[1])]
+    if odd:
+        raise tw.Bad(f"{len(odd)} of {len(parts)} LoRA layers have another size than this base, e.g. {odd[0]}: wrong base")
     head = model.get_output_embeddings()
     names = {n: "base_model.model." + n for n, m in layers.items() if m is not head} if a.all_layers else {}
     names.update({n: p for p, n in short.items()})
