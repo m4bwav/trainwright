@@ -327,6 +327,16 @@ class TwTests(unittest.TestCase):
                      [names[0], str(self.d / "none"), "--sum"]):
             code, o = run("merge", *args, "--out", out)
             self.assertEqual(code, 1, (args, o)); self.assertIn("error", o); self.assertFalse(Path(out).exists())
+        said = []                               # inputs that name their LoRA: the wrong order is refused, an unknown name is a warning
+        for i, x in enumerate(xs):
+            T, _ = tw.st_read(x)
+            said.append(str(self.d / f"said{i}.safetensors"))
+            tw.st_write(said[i], T, {"lora": "C:" + chr(92) + "x" + chr(92) + Path(names[i]).name}, "fp32")
+        code, o = run("merge", *names, "--inputs", *said[::-1], "--out", out)
+        self.assertEqual(code, 1); self.assertIn("in the order of the LoRAs", o["error"])
+        tw.st_write(said[1], T, {"lora": "elsewhere"}, "fp32")
+        code, o = run("merge", *names, "--inputs", *said, "--out", str(self.d / "said.safetensors"))
+        self.assertEqual(code, 0, o); self.assertTrue(any("recorded with elsewhere" in w for w in o["warn"]), o["warn"])
         self.assertEqual(run("merge", *names, "--sum", "--out", str(self.d / "m.bin"))[0], 1)
         self.assertEqual(run("merge", *names, "--sum", "--out", names[0] + "/adapter_model.safetensors")[0], 1)  # never over an input
         c = Path(names[1]) / "adapter_config.json"; c.write_text(json.dumps({"r": 4, "lora_alpha": 8, "base_model_name_or_path": "other"}))

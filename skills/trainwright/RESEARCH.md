@@ -58,6 +58,13 @@ Testing (is the run what we think it is):
 
 Newest first.
 
+### R-20261225-2 · 2026-12-25 · merging image LoRAs of one base
+- summary: own measurement in ComfyUI, FLUX.2 klein 4B (two public LoRAs, tuning) and 9B fp8 (three, held out), 8 recorded prompts and 4 test prompts per LoRA, 4 steps, 768 px. Distance to the picture of the LoRA alone as a share of the distance without a LoRA: added up 0.34, 0.95 | 0.48, 0.92, 0.62; at 0.7 0.63, 0.87 | 0.31, 0.53, 0.56; merged 0.32, 0.55 | 0.39, 0.57, 0.46. Independent run, new pictures and seeds, 3 prompts each: consistency 0.51, 0.31, 0.33 and eyes 0.68, 0.49, 0.62 (added up, at 0.7, merged); the gaze shift itself was mostly lost in all three. `off_target` of the plain sum was above 1 for the panorama LoRA that adding wiped out. Fewer recorded tokens change the merged weights: 256 instead of 1,024 per layer by 12 %, 64 by 18 %; not rendered.
+- track: practice
+- sources: own measurements; method https://github.com/inclusionAI/Uni-merge
+- magnitude: 0.3
+- applied: comfyui/trainwright_nodes, references/ship.md
+
 ### R-20261225-1 · 2026-12-25 · merging LoRAs of one base: measured inputs beat every data-free rule
 - Track: practice
 - Sources: https://arxiv.org/abs/2612.38977 (CalibFlow), https://github.com/inclusionAI/Uni-merge (commit d798db0, Apache-2.0, README and method notes); own runs T-20261225-1

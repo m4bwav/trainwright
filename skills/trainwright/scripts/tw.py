@@ -1119,6 +1119,12 @@ def flow(parts, tau):
     return [d + step[i:j] for (_, d, _), i, j in zip(parts, at, at[1:])], xs
 
 
+def lora_name(p):
+    """What a LoRA is called: its file, or the folder of an adapter_model.safetensors."""
+    p = Path(p)
+    return (p.parent if p.name == "adapter_model.safetensors" and p.parent.name else p).name.lower()
+
+
 def cmd_merge(a):
     for k in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
         os.environ.setdefault(k, "4")  # one thread per core on a busy machine: 5 minutes and not done, against half a minute
@@ -1148,11 +1154,17 @@ def cmd_merge(a):
     if len({b.lower() for b in bases}) > 1:
         raise Bad(f"these LoRAs name different bases ({', '.join(bases)}): a merge of them means nothing")
     xs = []
-    for p in a.inputs or []:
+    for i, p in enumerate(a.inputs or []):
         try:
-            xs.append(st_read(p)[0])
+            x, meta = st_read(p)
         except (OSError, ValueError, KeyError) as e:
             raise Bad(f"not a readable safetensors file: {p} ({type(e).__name__})")
+        xs.append(x)
+        of = lora_name(meta["lora"].replace(chr(92), "/")) if meta.get("lora") else ""
+        if of and of != lora_name(a.loras[i]):
+            if of in map(lora_name, a.loras):
+                raise Bad(f"{p} holds the inputs of {of}, not of {lora_name(a.loras[i])}: give --inputs in the order of the LoRAs")
+            warn.append(f"{p} was recorded with {of} and is used for {lora_name(a.loras[i])}")
     layers = sorted(set().union(*loras))
     if not set.intersection(*(set(m) for m in loras)):
         warn.append("no layer is in all of these LoRAs: check that their layer names follow one style")
