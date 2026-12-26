@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261225-2 · 2026-12-25 · merge works on image LoRAs (0.8.0)
+- because: R-20261225-2; 0.7.0 could record inputs of text models only
+- files: comfyui/trainwright_nodes/__init__.py (`TrainwrightLoraInputs`), references/ship.md (LoRAs), tests/test_known_answers.py
+- The advice is to load image LoRAs at 0.7 first and to merge when one still loses its effect: on the held-out trio 0.7 was as good.
+
 ### C-20261225-1 · 2026-12-25 · merge: several LoRAs in one file without one wiping out the other (0.7.0)
 - because: R-20261225-1; the skill had no word on using two LoRAs at once, and adding them up can wipe one of them out
 - files: scripts/tw.py (merge), scripts/lora_inputs.py (new), SKILL.md (verbs, The loop), references/ship.md (LoRAs), README.md, tests/test_tw.py

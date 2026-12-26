@@ -1,4 +1,5 @@
-"""trainwright job node: runs a training job on the ComfyUI queue so training waits its turn on the GPU.
+"""trainwright nodes. TrainwrightLoraInputs records what reaches each layer of an image LoRA, for `tw.py merge`.
+TrainwrightJob runs a training job on the ComfyUI queue so training waits its turn on the GPU:
 
 A job file is JSON: {"name": str, "log": path, "steps": [{"cwd": path, "cmd": [argv...], "env": {..}}]}.
 Steps run in order; any non-zero exit fails the node. ComfyUI models are unloaded first so the trainer gets the VRAM.
@@ -9,6 +10,7 @@ job files from that folder only.
 """
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -87,5 +89,108 @@ class TrainwrightJob:
         return {"ui": {"text": [tail]}, "result": (tail,)}
 
 
-NODE_CLASS_MAPPINGS = {"TrainwrightJob": TrainwrightJob}
-NODE_DISPLAY_NAME_MAPPINGS = {"TrainwrightJob": "trainwright job (runs a training recipe)"}
+def lora_layers(tensors, key_map):
+    """{layer name as `tw.py merge` reads it: (module, first input column, how many)} for every layer the LoRA's own way of
+    naming can reach, and the set of those the LoRA really changes. key_map is ComfyUI's {LoRA name: weight or slice of it}."""
+    style = lambda k: re.match(r"(lora_unet_|lycoris_|lora_transformer_|[a-z_]+\.|)", k).group(1)  # noqa: E731
+    pat = re.compile(r"\.(?:lora_(?:down|A)(?:\.default)?\.weight|lora\.down\.weight)$")
+    # the end as ComfyUI's map wants it, the start as the file has it
+    own = {pat.sub("", k) for k in tensors if pat.search(k)}
+    lost = sorted(p for p in own if p not in key_map)
+    if not own or lost:
+        raise ValueError(f"trainwright: {len(lost)} of {len(own)} LoRA layers are not in this model{', e.g. ' + lost[0] if lost else ''}: "
+                         "another base, or a file that is no plain LoRA")
+    styles, found = {style(p) for p in own}, {}
+    for name, to in key_map.items():
+        if style(name) not in styles or (name not in own and "" in styles):
+            continue
+        weight, cut = (to, None) if isinstance(to, str) else (to[0], to[1])
+        if weight.startswith("diffusion_model.") and weight.endswith(".weight"):
+            start, count = (cut[1], cut[2]) if cut and cut[0] == 1 else (0, None)      # cut[0] is 0 for a slice of the output
+            found[name] = (weight[len("diffusion_model."):-len(".weight")], start, count)
+    return found, own
+
+
+class TrainwrightLoraInputs:
+    """Applies one LoRA alone and records what reaches each layer while the workflow samples, for `tw.py merge --inputs`.
+    harvestwright: trw-image-lora-inputs https://github.com/inclusionAI/Uni-merge tier - 2026-12-25"""
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model": ("MODEL",),
+            "lora_name": (folder_paths.get_filename_list("loras"),),
+            "save_as": ("STRING", {"default": "inputs-of-this-lora", "tooltip": "output/trainwright/<name>.safetensors; every run of the workflow adds to it (1 to 2 GB when full)"}),
+            "positions": ("INT", {"default": 32, "min": 1, "max": 512, "tooltip": "tokens kept per layer and step"}),
+            "keep": ("INT", {"default": 1024, "min": 16, "max": 8192, "tooltip": "tokens per layer in all; recording stops there"})}}
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "trainwright"
+    DESCRIPTION = "Loads one LoRA at strength 1 and records the inputs of its layers. Run it with 8 or more prompts, then: tw.py merge."
+
+    def patch(self, model, lora_name, save_as, positions, keep):
+        import comfy.lora
+        import comfy.patcher_extension as pe
+        import comfy.sd
+        import comfy.utils
+        import safetensors
+        import torch
+        name = re.sub(r"[^\w.-]+", "-", save_as).strip(".-")
+        if not name:
+            raise ValueError("trainwright: save_as needs a name")
+        path = os.path.join(folder_paths.get_output_directory(), "trainwright", name + ".safetensors")
+        tensors = comfy.utils.load_torch_file(folder_paths.get_full_path_or_raise("loras", lora_name), safe_load=True)
+        found, own = lora_layers(tensors, comfy.lora.model_lora_keys_unet(model.model, {}))
+        patched, _ = comfy.sd.load_lora_for_models(model, None, tensors, 1.0, 0)
+
+        def record(executor, *args, **kwargs):
+            old = {}
+            if os.path.exists(path):
+                with safetensors.safe_open(path, "pt") as f:                # copies: Windows cannot replace a file that is still mapped
+                    old, meta = {k: f.get_tensor(k).clone() for k in f.keys()}, f.metadata()
+                if (meta or {}).get("lora") != lora_name:
+                    raise ValueError(f"trainwright: {path} holds the inputs of {(meta or {}).get('lora')}: choose another save_as")
+            have = max((len(v) for v in old.values()), default=0)
+            if have >= keep:
+                print(f"trainwright: {path} is full ({have} tokens per layer); nothing recorded")
+                return executor(*args, **kwargs)
+            modules = dict(executor.class_obj.model_patcher.model.diffusion_model.named_modules())
+            seen, handles = {}, []
+
+            def hook(names):
+                def f(module, inputs):
+                    x = inputs[0].detach()
+                    x = x.reshape(-1, x.shape[-1])
+                    x = x[torch.linspace(0, len(x) - 1, min(positions, len(x))).long().to(x.device)].float()
+                    for n, (_, start, count) in names:
+                        y = x[:, start:start + count] if count else x
+                        y = y / (y @ y.T).norm().clamp(min=1e-12).sqrt()          # every step and prompt weighs the same
+                        seen.setdefault(n, []).append(y.half().cpu())
+                return f
+            at = {}
+            for n, to in found.items():
+                at.setdefault(to[0], []).append((n, to))
+            try:
+                for m, names in at.items():
+                    if m in modules:
+                        handles.append(modules[m].register_forward_pre_hook(hook(names)))
+                result = executor(*args, **kwargs)
+            finally:
+                for h in handles:
+                    h.remove()
+            missed = sorted(own - set(seen))
+            if missed:
+                raise RuntimeError(f"trainwright: nothing reached {len(missed)} of this LoRA's layers, e.g. {missed[0]}")
+            new = {n: torch.cat(([old[n].half()] if n in old else []) + v)[:keep].contiguous() for n, v in seen.items()}
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            comfy.utils.save_torch_file(new, path + ".part", metadata={"lora": lora_name})
+            os.replace(path + ".part", path)
+            print(f"trainwright: {path}: {max(len(v) for v in new.values())} of {keep} tokens for each of {len(new)} layers")
+            return result
+        patched.add_wrapper_with_key(pe.WrappersMP.OUTER_SAMPLE, "trainwright_lora_inputs", record)
+        return (patched,)
+
+
+NODE_CLASS_MAPPINGS = {"TrainwrightJob": TrainwrightJob, "TrainwrightLoraInputs": TrainwrightLoraInputs}
+NODE_DISPLAY_NAME_MAPPINGS = {"TrainwrightJob": "trainwright job (runs a training recipe)",
+                              "TrainwrightLoraInputs": "trainwright: record what reaches a LoRA (for tw.py merge)"}
