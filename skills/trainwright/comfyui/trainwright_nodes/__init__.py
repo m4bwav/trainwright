@@ -89,9 +89,10 @@ class TrainwrightJob:
         return {"ui": {"text": [tail]}, "result": (tail,)}
 
 
-def lora_layers(tensors, key_map):
+def lora_layers(tensors, key_map, shapes=None):
     """{layer name as `tw.py merge` reads it: (module, first input column, how many)} for every layer the LoRA's own way of
-    naming can reach, and the set of those the LoRA really changes. key_map is ComfyUI's {LoRA name: weight or slice of it}."""
+    naming can reach, and the set of those the LoRA really changes. key_map is ComfyUI's {LoRA name: weight or slice of it},
+    shapes the model's {weight: its shape}: a LoRA of a smaller sister model has the same names and other sizes."""
     style = lambda k: re.match(r"(lora_unet_|lycoris_|lora_transformer_|[a-z_]+\.|)", k).group(1)  # noqa: E731
     pat = re.compile(r"\.(?:lora_(?:down|A)(?:\.default)?\.weight|lora\.down\.weight)$")
     # the end as ComfyUI's map wants it, the start as the file has it
@@ -108,6 +109,12 @@ def lora_layers(tensors, key_map):
         if weight.startswith("diffusion_model.") and weight.endswith(".weight"):
             start, count = (cut[1], cut[2]) if cut and cut[0] == 1 else (0, None)      # cut[0] is 0 for a slice of the output
             found[name] = (weight[len("diffusion_model."):-len(".weight")], start, count)
+    for k in filter(pat.search, tensors) if shapes else ():
+        p = pat.sub("", k)
+        weight, cut = (key_map[p], None) if isinstance(key_map[p], str) else key_map[p][:2]
+        want = cut[2] if cut and cut[0] == 1 else shapes.get(weight, (0, None))[1]
+        if want and tensors[k].shape[1] != want:
+            raise ValueError(f"trainwright: {p} takes {tensors[k].shape[1]} numbers in this LoRA and {want} in this model: a LoRA of another base")
     return found, own
 
 
@@ -120,15 +127,20 @@ class TrainwrightLoraInputs:
             "model": ("MODEL",),
             "lora_name": (folder_paths.get_filename_list("loras"),),
             "save_as": ("STRING", {"default": "inputs-of-this-lora", "tooltip": "output/trainwright/<name>.safetensors; every run of the workflow adds to it (1 to 2 GB when full)"}),
-            "positions": ("INT", {"default": 32, "min": 1, "max": 512, "tooltip": "tokens kept per layer and step"}),
-            "keep": ("INT", {"default": 1024, "min": 16, "max": 8192, "tooltip": "tokens per layer in all; recording stops there"})}}
+            "positions": ("INT", {"default": 32, "min": 1, "max": 512, "tooltip": "tokens looked at per layer and step"}),
+            "keep": ("INT", {"default": 1024, "min": 16, "max": 8192, "tooltip": "tokens per layer in the full file"}),
+            "prompts": ("INT", {"default": 8, "min": 1, "max": 256, "tooltip": "how many different prompts you will run; each gets the same share of the file"})}}
+
+    @classmethod
+    def IS_CHANGED(cls, **_):
+        return float("nan")                          # every run counts, also one with nothing changed
 
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "patch"
     CATEGORY = "trainwright"
     DESCRIPTION = "Loads one LoRA at strength 1 and records the inputs of its layers. Run it with 8 or more prompts, then: tw.py merge."
 
-    def patch(self, model, lora_name, save_as, positions, keep):
+    def patch(self, model, lora_name, save_as, positions, keep, prompts):
         import comfy.lora
         import comfy.patcher_extension as pe
         import comfy.sd
@@ -140,14 +152,18 @@ class TrainwrightLoraInputs:
             raise ValueError("trainwright: save_as needs a name")
         path = os.path.join(folder_paths.get_output_directory(), "trainwright", name + ".safetensors")
         tensors = comfy.utils.load_torch_file(folder_paths.get_full_path_or_raise("loras", lora_name), safe_load=True)
-        found, own = lora_layers(tensors, comfy.lora.model_lora_keys_unet(model.model, {}))
+        shapes = {k: tuple(v.shape) for k, v in model.model.state_dict().items() if getattr(v, "ndim", 0) == 2}
+        found, own = lora_layers(tensors, comfy.lora.model_lora_keys_unet(model.model, {}), shapes)
         patched, _ = comfy.sd.load_lora_for_models(model, None, tensors, 1.0, 0)
 
         def record(executor, *args, **kwargs):
             old = {}
             if os.path.exists(path):
-                with safetensors.safe_open(path, "pt") as f:                # copies: Windows cannot replace a file that is still mapped
-                    old, meta = {k: f.get_tensor(k).clone() for k in f.keys()}, f.metadata()
+                try:
+                    with safetensors.safe_open(path, "pt") as f:            # copies: Windows cannot replace a file that is still mapped
+                        old, meta = {k: f.get_tensor(k).clone() for k in f.keys()}, f.metadata()
+                except safetensors.SafetensorError as e:
+                    raise ValueError(f"trainwright: {path} is no whole safetensors file ({e}): delete it or choose another save_as")
                 if (meta or {}).get("lora") != lora_name:
                     raise ValueError(f"trainwright: {path} holds the inputs of {(meta or {}).get('lora')}: choose another save_as")
             have = max((len(v) for v in old.values()), default=0)
@@ -181,7 +197,10 @@ class TrainwrightLoraInputs:
             missed = sorted(own - set(seen))
             if missed:
                 raise RuntimeError(f"trainwright: nothing reached {len(missed)} of this LoRA's layers, e.g. {missed[0]}")
-            new = {n: torch.cat(([old[n].half()] if n in old else []) + v)[:keep].contiguous() for n, v in seen.items()}
+            share = max(1, keep // prompts)                 # even over the steps and tokens of this run
+            seen = {n: torch.cat(v) for n, v in seen.items()}
+            seen = {n: v[torch.linspace(0, len(v) - 1, min(share, len(v))).long()] for n, v in seen.items()}
+            new = {n: torch.cat(([old[n].half()] if n in old else []) + [v])[:keep].contiguous() for n, v in seen.items()}
             os.makedirs(os.path.dirname(path), exist_ok=True)
             comfy.utils.save_torch_file(new, path + ".part", metadata={"lora": lora_name})
             os.replace(path + ".part", path)

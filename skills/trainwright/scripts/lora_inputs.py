@@ -81,7 +81,7 @@ def main():
             h.remove()
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    tw.st_write(out, {p: torch.cat(v).numpy() for p, v in seen.items() if v}, {"prompts": str(len(rows))}, "fp16")
+    tw.st_write(out, {p: torch.cat(v).numpy() for p, v in seen.items() if v}, {"prompts": str(len(rows)), "lora": tw.lora_name(a.lora)}, "fp16")
     tw.out({"ok": True, "file": str(out), "bytes": out.stat().st_size, "layers": len(seen), "lora_layers": len(parts), "prompts": len(rows), "warn": warn})
 
 

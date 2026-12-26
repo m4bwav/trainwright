@@ -830,6 +830,14 @@ class JobNode(unittest.TestCase):
         for wrong in ({"diffusion_model.z.lora_A.weight": 0}, {"diffusion_model.a.proj.lokr_w1": 0}):
             with self.assertRaisesRegex(ValueError, "another base, or a file that is no plain LoRA"):
                 self.node.lora_layers(wrong, keys)
+        class T:
+            def __init__(self, *shape):
+                self.shape = shape
+        sizes = {"diffusion_model.b.weight": (16, 8), "diffusion_model.s.linear2.weight": (16, 12)}
+        for name, n in (("diffusion_model.b.lora_A.weight", 8), ("transformer.s.0.attn.to_out.lora_A.weight", 8)):
+            self.node.lora_layers({name: T(4, n), name.replace("lora_A", "lora_B"): T(16, 4)}, keys, sizes)
+            with self.assertRaisesRegex(ValueError, "takes 6 numbers in this LoRA and 8 in this model"):
+                self.node.lora_layers({name: T(4, 6), name.replace("lora_A", "lora_B"): T(16, 4)}, keys, sizes)
 
 
 if __name__ == "__main__":

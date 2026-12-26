@@ -2,7 +2,9 @@
 
 ## 0.8.0 (2026-12-25)
 
-- `tw.py merge` works on image LoRAs: a new ComfyUI node, "trainwright: record what reaches a LoRA", writes the inputs it needs while a workflow samples. On five public FLUX.2 klein LoRAs the merged file stayed closer to each LoRA alone than adding them up did, every time. Loading them at 0.7 each is free and was as good for three of them together, so try that first; [ship.md](skills/trainwright/references/ship.md) has the numbers.
+- `tw.py merge` works on image LoRAs: a new ComfyUI node, "trainwright: record what reaches a LoRA", writes the inputs it needs while a workflow samples. On five public FLUX.2 klein LoRAs the merged file stayed closer to each LoRA alone than adding them up did, every time. Loading them at 0.7 each is free and was as good or better except for one LoRA, so do that first; [ship.md](skills/trainwright/references/ship.md) has the numbers.
+
+- `merge` refuses `--inputs` in another order than the LoRAs: the files name their LoRA. A swap went through before and gave a worse merge.
 
 ## 0.7.0 (2026-12-25)
 
