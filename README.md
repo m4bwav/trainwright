@@ -17,6 +17,8 @@ claude plugin marketplace add m4bwav/trainwright
 claude plugin install trainwright@trainwright
 ```
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/trainwright`.
+
 ## Quick start
 
 Ask "train a style LoRA on this folder", "fine-tune a small LLM on my notes", "which checkpoint is best" or "redo that training run exactly". The skill drives `tw.py`:
