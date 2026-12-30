@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "trainwright",
+  "description": "Repeatable local model training: image and video LoRAs, voice and small LLM fine-tunes as rerunnable recipe records with licence and consent gates, evals against the base model, GGUF for Ollama. tw.py new, hash, check, config, run, rerun, record, diff, compare, slices, shrink, leak.",
+  "author": {
+    "name": "m4bwav"
+  },
+  "repository": "https://github.com/m4bwav/trainwright",
+  "license": "MIT"
+}
